@@ -1,0 +1,2640 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Yıldıza Tırmanış 3D — Defne</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #060b16;
+            font-family: 'Inter', sans-serif;
+            color: #f8fafc;
+            touch-action: none;
+        }
+
+        #gameViewport {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 20%, #101c38 0%, #050914 100%);
+        }
+
+        #gameViewport canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+
+        .retro-font {
+            font-family: 'VT323', monospace;
+            letter-spacing: 0.04em;
+        }
+
+        .pixel-title {
+            font-family: 'Silkscreen', monospace;
+            text-shadow: 0 4px 0 #78350f, 0 0 28px rgba(251, 191, 36, 0.55);
+            letter-spacing: 0.03em;
+        }
+
+        /* Retro PS1 / Puppet Combo Hafif Tarama Çizgisi & Vinyet */
+        .crt-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            background:
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(0, 0, 0, 0.045) 0px,
+                    rgba(0, 0, 0, 0.045) 1px,
+                    transparent 1px,
+                    transparent 4px
+                ),
+                radial-gradient(circle at center, transparent 58%, rgba(2, 6, 18, 0.5) 100%);
+        }
+
+        /* Koyu cam paneller */
+        .ps1-panel {
+            background: rgba(10, 16, 32, 0.78);
+            border: 1.5px solid rgba(253, 224, 71, 0.28);
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(8px);
+        }
+
+        .btn-ps1 {
+            background: rgba(15, 23, 42, 0.84);
+            border: 1.5px solid rgba(253, 224, 71, 0.34);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(6px);
+            transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+            cursor: pointer;
+        }
+
+        .btn-ps1:active {
+            transform: scale(0.92);
+            background: rgba(30, 41, 59, 0.95);
+            border-color: rgba(253, 224, 71, 0.8);
+        }
+
+        .menu-cmd {
+            font-family: 'Silkscreen', monospace;
+            background: linear-gradient(180deg, rgba(180, 83, 9, 0.92) 0%, rgba(120, 53, 15, 0.95) 100%);
+            border: 2px solid #fde047;
+            color: #fffbeb;
+            border-radius: 12px;
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), 0 0 22px rgba(251, 191, 36, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+            cursor: pointer;
+        }
+
+        .menu-cmd:hover {
+            filter: brightness(1.08);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 30px rgba(251, 191, 36, 0.55);
+        }
+
+        .menu-cmd:active {
+            transform: scale(0.95);
+        }
+
+        @keyframes blinkArrow {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0.25; }
+        }
+
+        .blink-arrow {
+            display: inline-block;
+            animation: blinkArrow 0.9s infinite;
+        }
+
+        @keyframes toastPop {
+            0% { opacity: 0; transform: translateY(-12px) scale(0.94); }
+            12% { opacity: 1; transform: translateY(0) scale(1); }
+            85% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-8px) scale(0.96); }
+        }
+
+        .memory-toast {
+            animation: toastPop 3.4s ease forwards;
+        }
+
+        /* Telefon & tablet dostu dokunmatik kontroller */
+        .jump-btn {
+            width: 84px;
+            height: 84px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 32% 28%, rgba(251, 191, 36, 0.42) 0%, rgba(180, 83, 9, 0.62) 62%, rgba(15, 23, 42, 0.86) 100%);
+            border: 2.5px solid rgba(253, 224, 71, 0.78);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 22px rgba(251, 191, 36, 0.25), inset 0 2px 10px rgba(255, 255, 255, 0.28);
+            backdrop-filter: blur(8px);
+            touch-action: none;
+            transition: transform 0.08s ease, box-shadow 0.1s ease;
+        }
+
+        .jump-btn:active, .jump-btn.pressed {
+            background: radial-gradient(circle at 35% 35%, rgba(254, 240, 138, 0.7) 0%, rgba(217, 119, 6, 0.82) 65%, rgba(30, 41, 59, 0.92) 100%);
+            border-color: #fef08a;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), 0 0 28px rgba(251, 191, 36, 0.58);
+            transform: scale(0.92);
+        }
+
+        #joystickBase {
+            width: 114px;
+            height: 114px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at center, rgba(15, 23, 42, 0.45) 0%, rgba(15, 23, 42, 0.75) 100%);
+            border: 2.5px solid rgba(255, 224, 150, 0.36);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), inset 0 0 24px rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(8px);
+            position: relative;
+            touch-action: none;
+        }
+
+        #joystickBase::after {
+            content: "";
+            position: absolute;
+            inset: 14px;
+            border-radius: 9999px;
+            border: 1px dashed rgba(255, 224, 150, 0.2);
+            pointer-events: none;
+        }
+
+        #joystickKnob {
+            width: 48px;
+            height: 48px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 32% 30%, #fef3c7 0%, #f59e0b 55%, #b45309 100%);
+            border: 2.5px solid rgba(255, 251, 235, 0.92);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.58), 0 0 16px rgba(245, 158, 11, 0.38);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        @media (min-width: 640px) {
+            #joystickBase { width: 142px; height: 142px; }
+            #joystickKnob { width: 60px; height: 60px; }
+            .jump-btn { width: 108px; height: 108px; }
+        }
+
+        /* Çentik ve alt çubuk güvenli boşlukları */
+        .safe-top {
+            top: max(12px, env(safe-area-inset-top));
+        }
+
+        .safe-bottom {
+            bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+        }
+
+        /* Final ekranı sabit Polaroid kolaj kartları */
+        .polaroid-card {
+            background: #f8f6f1;
+            padding: 5px 5px 14px 5px;
+            border-radius: 3px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
+            transition: transform 0.2s ease, z-index 0.2s ease;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .polaroid-card:hover {
+            transform: scale(1.06) rotate(0deg) !important;
+            z-index: 10;
+        }
+
+        .polaroid-card img {
+            width: 100%;
+            aspect-ratio: 4 / 5;
+            object-fit: contain;
+            display: block;
+            border-radius: 1px;
+            background: #0f172a;
+        }
+
+        #winOverlay, #photoSetupModal {
+            touch-action: pan-y;
+            -webkit-overflow-scrolling: touch;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameViewport">
+        <!-- Hafif Sinematik Vinyet Katmanı -->
+        <div class="crt-overlay"></div>
+
+        <!-- Üst HUD (Minimal ve Temiz) -->
+        <header class="absolute safe-top left-3 right-3 z-20 flex items-start justify-between pointer-events-none">
+            <!-- Sol: Yükseklik & Anı Durumu -->
+            <div class="ps1-panel rounded-xl px-3 sm:px-3.5 py-2 pointer-events-auto flex items-center gap-2.5 sm:gap-4">
+                <div>
+                    <div class="text-[10px] uppercase tracking-widest text-amber-200/70 font-semibold">Zirve</div>
+                    <div class="retro-font text-xl sm:text-2xl leading-none text-amber-300" id="hudHeight">0%</div>
+                </div>
+                <div class="w-px h-7 bg-white/15"></div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-widest text-rose-200/75 font-semibold">Anılar</div>
+                    <div class="retro-font text-xl sm:text-2xl leading-none text-rose-300" id="hudMemories">0 / 5</div>
+                </div>
+            </div>
+
+            <!-- Sağ: Fotoğraf Hazırla (İndirilen dosyada gizlenir), Dokunmatik, Ses, Sıfırla -->
+            <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+                <button id="btnPhotoSetup" type="button" title="Fotoğrafları Ekle ve Defne İçin İndir" class="btn-ps1 rounded-xl w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg border-amber-400/60">
+                    📷
+                </button>
+                <button id="btnToggleTouch" type="button" title="Dokunmatik Kontrolleri Aç/Kapat" class="btn-ps1 rounded-xl w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg">
+                    🕹️
+                </button>
+                <button id="btnSound" type="button" title="Ses Aç/Kapat" class="btn-ps1 rounded-xl w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg">
+                    🔊
+                </button>
+                <button id="btnRestart" type="button" title="Baştan Başla" class="btn-ps1 rounded-xl w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base sm:text-lg">
+                    🔄
+                </button>
+            </div>
+        </header>
+
+        <!-- Sağ Kenar Dikey İlerleme Çubuğu -->
+        <div class="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
+            <span class="text-amber-300 text-sm drop-shadow">★</span>
+            <div class="w-2 h-32 sm:h-48 rounded-full bg-slate-900/75 border border-amber-200/30 overflow-hidden flex items-end p-0.5">
+                <div id="progressBar" class="w-full rounded-full bg-gradient-to-t from-emerald-400 via-amber-300 to-yellow-200 transition-all duration-150" style="height: 0%;"></div>
+            </div>
+        </div>
+
+        <!-- Üst-Orta Anı Bildirim Alanı -->
+        <div id="subtitleContainer" class="absolute top-20 left-1/2 -translate-x-1/2 z-20 w-[90%] max-w-md pointer-events-none"></div>
+
+        <!-- Alt Mobil & Tablet Kontrolleri (360° Joystick + Büyük Zıpla Tuşu) -->
+        <div id="touchControlsLayer" class="hidden absolute safe-bottom left-4 right-4 sm:left-10 sm:right-10 z-20 items-end justify-between pointer-events-none">
+            <div id="joystickBase" class="pointer-events-auto">
+                <div id="joystickKnob"></div>
+            </div>
+
+            <button id="tJump" type="button" class="jump-btn pointer-events-auto flex flex-col items-center justify-center text-amber-50 font-bold tracking-wider">
+                <span class="text-xl sm:text-2xl leading-none mb-0.5">▲</span>
+                <span class="text-xs sm:text-sm">ZIPLA</span>
+            </button>
+        </div>
+
+        <!-- Masaüstü Klavye İpucu -->
+        <div id="desktopHint" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-20 ps1-panel rounded-full px-4 py-1.5 text-xs text-slate-300/90 items-center gap-3 pointer-events-none">
+            <span>WASD / Oklar: Yürü</span>
+            <span class="text-slate-600">•</span>
+            <span>Boşluk: Zıpla</span>
+        </div>
+
+        <!-- BAŞLANGIÇ EKRANI (Sade ve Temiz) -->
+        <div id="startOverlay" class="absolute inset-0 z-30 flex flex-col items-center justify-center p-6 bg-slate-950/55">
+            <div class="flex flex-col items-center text-center max-w-lg w-full">
+                <h1 class="pixel-title text-3xl sm:text-6xl font-bold text-amber-100 uppercase leading-tight mb-7">
+                    YILDIZA TIRMANIŞ
+                </h1>
+                <button id="btnStartGame" type="button" class="menu-cmd px-8 sm:px-9 py-3.5 text-base sm:text-2xl font-bold uppercase">
+                    <span class="blink-arrow mr-2 text-amber-300">▸</span>OYUNA BAŞLA
+                </button>
+            </div>
+        </div>
+
+        <!-- FOTOĞRAF GÖMME VE DEFNE İÇİN İNDİRME PANELİ (İndirilen dosyada otomatik gizlenir) -->
+        <div id="photoSetupModal" class="hidden fixed inset-0 z-40 overflow-y-auto bg-slate-950/92 backdrop-blur-md p-4 sm:p-6">
+            <div class="min-h-full flex items-center justify-center py-4">
+                <div class="ps1-panel rounded-2xl max-w-xl w-full p-5 sm:p-6 border border-amber-300/40 text-left">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-lg sm:text-xl font-bold text-amber-200 tracking-wide">📷 Fotoğrafları Göm &amp; Hazırla</h3>
+                        <button id="btnCloseSetup" type="button" class="btn-ps1 rounded-lg px-3 py-1 text-sm text-slate-200">✕ Kapat</button>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-300/90 mb-4 leading-relaxed">
+                        Galerinden orijinal fotoğrafları seç. Ardından <b>Defne İçin İndir</b> tuşuna bastığında, tüm fotoğrafların kalıcı olarak gömüldüğü ve bu panelin tamamen gizlendiği tek parça oyun dosyası iner.
+                    </p>
+
+                    <!-- 1. Ağaçtaki Fotoğraflar -->
+                    <div class="mb-4 p-3.5 rounded-xl bg-slate-900/75 border border-slate-700/80">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-sm font-semibold text-emerald-300">🎄 Ağaçta Asılı Fotoğraflar</span>
+                            <span id="treePhotoCount" class="text-xs text-slate-400">0 fotoğraf</span>
+                        </div>
+                        <label class="btn-ps1 inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm text-amber-100 cursor-pointer">
+                            <span>+ Ağaç Fotoğraflarını Seç</span>
+                            <input id="inputTreePhotos" type="file" accept="image/*" multiple class="hidden">
+                        </label>
+                        <div id="treePhotoPreview" class="flex flex-wrap gap-2 mt-2.5"></div>
+                    </div>
+
+                    <!-- 2. Final Kolaj Fotoğrafları -->
+                    <div class="mb-5 p-3.5 rounded-xl bg-slate-900/75 border border-slate-700/80">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-sm font-semibold text-rose-300">✨ Final Kolaj Fotoğrafları</span>
+                            <span id="collagePhotoCount" class="text-xs text-slate-400">0 fotoğraf</span>
+                        </div>
+                        <label class="btn-ps1 inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm text-amber-100 cursor-pointer">
+                            <span>+ Kolaj Fotoğraflarını Seç</span>
+                            <input id="inputCollagePhotos" type="file" accept="image/*" multiple class="hidden">
+                        </label>
+                        <div id="collagePhotoPreview" class="flex flex-wrap gap-2 mt-2.5"></div>
+                    </div>
+
+                    <div id="setupStatusMsg" class="text-xs text-amber-300 mb-3 min-h-[16px]"></div>
+
+                    <button id="btnExportDefne" type="button" class="menu-cmd w-full py-3 text-xs sm:text-base font-bold uppercase text-center rounded-xl">
+                        ⬇ FOTOĞRAFLARI GÖM VE DEFNE İÇİN İNDİR
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ZAFER EKRANI (Sabit Polaroid Kolaj + Final Mesajı) -->
+        <div id="winOverlay" class="hidden fixed inset-0 z-40 overflow-y-auto bg-slate-950/88 backdrop-blur-md p-4 sm:p-6">
+            <div class="min-h-full flex flex-col items-center justify-center py-6 max-w-4xl mx-auto text-center">
+                <div class="text-3xl sm:text-4xl mb-2">★</div>
+                <h2 class="pixel-title text-2xl sm:text-4xl font-bold text-amber-200 mb-5 leading-snug">
+                    Yeni Yılımız Kutlu Olsun ❤️
+                </h2>
+
+                <!-- Sabit Fotoğraf Kolajı -->
+                <div id="winCollageGrid" class="w-full mb-5"></div>
+
+                <button id="btnPlayAgain" type="button" class="menu-cmd px-7 py-3 text-sm sm:text-lg font-bold uppercase mt-1">
+                    ↻ TEKRAR OYNA
+                </button>
+            </div>
+        </div>
+
+        <!-- Tam Ekran Fotoğraf Büyütme (Lightbox) -->
+        <div id="photoLightbox" class="hidden fixed inset-0 z-50 bg-black/92 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer">
+            <img id="lightboxImg" src="" alt="Anı" class="max-w-full max-h-[88vh] rounded-lg shadow-2xl border-2 border-white/20 object-contain">
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 0. GÖMÜLÜ GERÇEK FOTOĞRAFLAR (Defne için indirildiğinde kalıcı olur)
+         * =========================================================================
+         */
+        /*__EMBED_START__*/
+        const EMBEDDED_PHOTOS = { locked: false, tree: [], collage: [] };
+        /*__EMBED_END__*/
+
+        const activePhotos = {
+            tree: Array.isArray(EMBEDDED_PHOTOS.tree) ? [...EMBEDDED_PHOTOS.tree] : [],
+            collage: Array.isArray(EMBEDDED_PHOTOS.collage) ? [...EMBEDDED_PHOTOS.collage] : []
+        };
+
+        /**
+         * =========================================================================
+         * 1. OYUN VERİLERİ (İkinize özel 5 anı)
+         * =========================================================================
+         */
+        const GAME_DATA = {
+            memories: [
+                { id: "coffee", text: "Az bz americano bulundu", icon: "☕" },
+                { id: "beer", text: "50'lik Efes Malt bulundu", icon: "🍺" },
+                { id: "pickle", text: "Turşu bulundu", icon: "🥒" },
+                {
+                    id: "scarf",
+                    text: "El ısıtma atkısı bulundu",
+                    icon: `<svg class="inline-block w-5 h-5 align-middle -mt-0.5" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="6" rx="3" fill="#dc2626"/><rect x="13" y="8" width="5" height="11" rx="1.5" fill="#ef4444"/><rect x="7" y="8" width="5" height="8" rx="1.5" fill="#b91c1c"/><path d="M13.5 19v2M15.5 19v2M17.5 19v2" stroke="#fca5a5" stroke-width="1.4" stroke-linecap="round"/></svg>`
+                },
+                {
+                    id: "necklace",
+                    text: "Maskeli kolye bulundu",
+                    icon: `<svg class="inline-block w-5 h-5 align-middle -mt-0.5" viewBox="0 0 24 24" fill="none"><path d="M5 4c0 6.5 3.2 10 7 10s7-3.5 7-10" stroke="#9ca3af" stroke-width="2" stroke-linecap="round"/><rect x="9.2" y="13.2" width="5.6" height="7" rx="1.6" fill="#94a3b8" stroke="#cbd5e1" stroke-width="1"/><circle cx="10.9" cy="16" r="0.8" fill="#334155"/><circle cx="13.1" cy="16" r="0.8" fill="#334155"/></svg>`
+                }
+            ]
+        };
+
+        /**
+         * =========================================================================
+         * 2. RETRO OYUN SES MOTORU (Web Audio API - Güvenilir ve Anlık)
+         * =========================================================================
+         */
+        class GameSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                this.noiseBuffer = null;
+            }
+
+            ensureContext() {
+                if (!this.enabled) return null;
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (!AudioCtx) return null;
+                        this.ctx = new AudioCtx();
+                        // Kar adım sesi için yumuşak gürültü tamponu
+                        const len = Math.floor(this.ctx.sampleRate * 0.14);
+                        this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+                        const data = this.noiseBuffer.getChannelData(0);
+                        for (let i = 0; i < len; i++) {
+                            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+                        }
+                    }
+                    if (this.ctx.state === "suspended") {
+                        this.ctx.resume();
+                    }
+                    return this.ctx;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            playStep() {
+                const ctx = this.ensureContext();
+                if (!ctx || !this.noiseBuffer) return;
+                const now = ctx.currentTime;
+                const src = ctx.createBufferSource();
+                src.buffer = this.noiseBuffer;
+                const filter = ctx.createBiquadFilter();
+                filter.type = "bandpass";
+                filter.frequency.setValueAtTime(650 + Math.random() * 280, now);
+                filter.Q.value = 1.4;
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.06, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                src.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+                src.start(now);
+            }
+
+            playJump(isBounce = false) {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = isBounce ? "triangle" : "sine";
+                osc.frequency.setValueAtTime(isBounce ? 210 : 240, now);
+                osc.frequency.exponentialRampToValueAtTime(isBounce ? 760 : 520, now + (isBounce ? 0.22 : 0.14));
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + (isBounce ? 0.24 : 0.16));
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.26);
+            }
+
+            playCollect() {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const notes = [587.33, 880, 1174.66];
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = "triangle";
+                    osc.frequency.setValueAtTime(freq, now + i * 0.065);
+                    gain.gain.setValueAtTime(0.13, now + i * 0.065);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.34);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.065);
+                    osc.stop(now + i * 0.065 + 0.36);
+                });
+            }
+
+            playWin() {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const melody = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5];
+                melody.forEach((freq, i) => {
+                    const t = now + i * 0.12;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = "triangle";
+                    osc.frequency.setValueAtTime(freq, t);
+                    gain.gain.setValueAtTime(0.15, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.48);
+                });
+            }
+        }
+
+        const sound = new GameSoundEngine();
+
+        /**
+         * =========================================================================
+         * 3. PROSEDÜREL DOKULAR (Defne Yüzü, Kediler, Sarı Uyarı Levhası, Çam Dokusu)
+         * =========================================================================
+         */
+        function makeRetroTexture(canvas, crisp = false) {
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.magFilter = crisp ? THREE.LinearFilter : THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function createPineTexture() {
+            const c = document.createElement("canvas");
+            c.width = 64;
+            c.height = 64;
+            const g = c.getContext("2d");
+            g.fillStyle = "#15472d";
+            g.fillRect(0, 0, 64, 64);
+
+            const shades = ["#0e3320", "#1a5737", "#113d26", "#206641", "#0c2b1b"];
+            for (let y = 0; y < 64; y += 4) {
+                for (let x = 0; x < 64; x += 4) {
+                    const idx = (x * 7 + y * 13 + (x ^ y)) % shades.length;
+                    g.fillStyle = shades[idx];
+                    g.fillRect(x, y, 4, 4);
+                }
+            }
+            // Dal uçlarında yumuşak kar serpinti dokusu
+            g.fillStyle = "rgba(222, 236, 250, 0.36)";
+            for (let x = 0; x < 64; x += 8) {
+                g.fillRect(x, 54 + ((x / 8) % 2) * 3, 6, 6);
+            }
+            const tex = makeRetroTexture(c, false);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 2);
+            return tex;
+        }
+
+        function createDefneFaceTexture() {
+            const c = document.createElement("canvas");
+            c.width = 256;
+            c.height = 256;
+            const g = c.getContext("2d");
+
+            // Fotoğraflardaki sıcak buğday-açık ten tonu + Puppet Combo keskin gölge
+            const baseGrad = g.createRadialGradient(128, 128, 16, 128, 136, 148);
+            baseGrad.addColorStop(0, "#f5dcc6");
+            baseGrad.addColorStop(0.55, "#e6c3a6");
+            baseGrad.addColorStop(0.85, "#c99b7c");
+            baseGrad.addColorStop(1, "#a77a5d");
+            g.fillStyle = baseGrad;
+            g.fillRect(0, 0, 256, 256);
+
+            // Alın & elmacık kemikleri yumuşak ışık
+            const hlGrad = g.createRadialGradient(128, 112, 8, 128, 112, 58);
+            hlGrad.addColorStop(0, "rgba(255, 248, 240, 0.36)");
+            hlGrad.addColorStop(1, "rgba(255, 248, 240, 0)");
+            g.fillStyle = hlGrad;
+            g.fillRect(54, 54, 148, 120);
+
+            // Doğal yanak sıcaklığı
+            [70, 186].forEach(bx => {
+                const blush = g.createRadialGradient(bx, 152, 4, bx, 152, 34);
+                blush.addColorStop(0, "rgba(198, 108, 102, 0.25)");
+                blush.addColorStop(1, "rgba(198, 108, 102, 0)");
+                g.fillStyle = blush;
+                g.fillRect(bx - 40, 114, 80, 76);
+            });
+
+            // Zarif çene gölgesi
+            const jawGrad = g.createLinearGradient(0, 206, 0, 256);
+            jawGrad.addColorStop(0, "rgba(104, 66, 48, 0)");
+            jawGrad.addColorStop(1, "rgba(104, 66, 48, 0.36)");
+            g.fillStyle = jawGrad;
+            g.fillRect(0, 206, 256, 50);
+
+            // Doğal kavisli koyu kaşlar
+            g.strokeStyle = "#26160f";
+            g.lineWidth = 5.4;
+            g.lineCap = "round";
+            g.beginPath(); g.moveTo(54, 106); g.quadraticCurveTo(82, 91, 109, 102); g.stroke();
+            g.beginPath(); g.moveTo(147, 102); g.quadraticCurveTo(174, 91, 202, 106); g.stroke();
+
+            // İfade dolu koyu kahverengi badem gözler
+            function drawEye(cx, cy, flip) {
+                g.fillStyle = "rgba(110, 70, 52, 0.26)";
+                g.beginPath(); g.ellipse(cx, cy - 4, 24, 12, flip * -0.04, 0, Math.PI * 2); g.fill();
+
+                g.fillStyle = "#f5f1ec";
+                g.beginPath();
+                g.moveTo(cx - 21, cy + 2);
+                g.quadraticCurveTo(cx, cy - 13, cx + 21, cy + 1);
+                g.quadraticCurveTo(cx, cy + 10, cx - 21, cy + 2);
+                g.closePath();
+                g.fill();
+
+                g.save();
+                g.clip();
+                g.fillStyle = "#23130c";
+                g.beginPath(); g.arc(cx, cy + 0.5, 10.2, 0, Math.PI * 2); g.fill();
+                g.fillStyle = "#0a0503";
+                g.beginPath(); g.arc(cx, cy + 0.5, 5.4, 0, Math.PI * 2); g.fill();
+                g.fillStyle = "#ffffff";
+                g.beginPath(); g.arc(cx - 3.4, cy - 2.6, 2.5, 0, Math.PI * 2); g.fill();
+                g.restore();
+
+                g.strokeStyle = "#160c08";
+                g.lineWidth = 3.4;
+                g.beginPath();
+                g.moveTo(cx - 22, cy + 2);
+                g.quadraticCurveTo(cx, cy - 13.5, cx + 22, cy + 1);
+                g.stroke();
+
+                g.strokeStyle = "rgba(82, 50, 36, 0.42)";
+                g.lineWidth = 1.5;
+                g.beginPath();
+                g.moveTo(cx - 17, cy + 4);
+                g.quadraticCurveTo(cx, cy + 10.5, cx + 17, cy + 3);
+                g.stroke();
+            }
+            drawEye(82, 122, 1);
+            drawEye(174, 122, -1);
+
+            // İnce burun köprüsü ve yumuşak burun ucu
+            g.strokeStyle = "rgba(138, 92, 68, 0.36)";
+            g.lineWidth = 2.8;
+            g.beginPath(); g.moveTo(121, 122); g.quadraticCurveTo(119, 151, 115, 161); g.stroke();
+            g.strokeStyle = "rgba(255, 246, 238, 0.55)";
+            g.lineWidth = 3.6;
+            g.beginPath(); g.moveTo(128, 124); g.lineTo(128, 158); g.stroke();
+            g.fillStyle = "rgba(92, 56, 40, 0.52)";
+            g.beginPath();
+            g.ellipse(119, 166, 3.8, 1.9, 0.2, 0, Math.PI * 2);
+            g.ellipse(137, 166, 3.8, 1.9, -0.2, 0, Math.PI * 2);
+            g.fill();
+
+            // Hafif gülümseyen doğal gül kurusu dudaklar
+            g.fillStyle = "#9f5558";
+            g.beginPath();
+            g.moveTo(96, 193);
+            g.quadraticCurveTo(115, 184, 128, 189);
+            g.quadraticCurveTo(141, 184, 160, 193);
+            g.quadraticCurveTo(128, 198, 96, 193);
+            g.closePath();
+            g.fill();
+
+            g.fillStyle = "#b8686b";
+            g.beginPath();
+            g.moveTo(98, 194);
+            g.quadraticCurveTo(128, 213, 158, 194);
+            g.quadraticCurveTo(128, 198, 98, 194);
+            g.closePath();
+            g.fill();
+
+            g.fillStyle = "rgba(255, 226, 226, 0.34)";
+            g.beginPath(); g.ellipse(128, 200, 11, 2.8, 0, 0, Math.PI * 2); g.fill();
+
+            g.strokeStyle = "#703639";
+            g.lineWidth = 1.8;
+            g.beginPath(); g.moveTo(95, 193); g.quadraticCurveTo(128, 199, 161, 193); g.stroke();
+
+            // Ortadan hafif ayrılan seyrek koyu kahve perçem
+            g.fillStyle = "#26160f";
+            g.fillRect(0, 0, 256, 38);
+            [
+                { x: 0, w: 36, h: 108, col: "#24140d" },
+                { x: 26, w: 32, h: 96, col: "#352017" },
+                { x: 54, w: 34, h: 88, col: "#291811" },
+                { x: 84, w: 28, h: 80, col: "#3d261b" },
+                { x: 144, w: 28, h: 80, col: "#3d261b" },
+                { x: 168, w: 34, h: 88, col: "#291811" },
+                { x: 198, w: 32, h: 96, col: "#352017" },
+                { x: 220, w: 36, h: 108, col: "#24140d" }
+            ].forEach(s => {
+                g.fillStyle = s.col;
+                g.beginPath();
+                g.moveTo(s.x, 16);
+                g.lineTo(s.x + s.w, 16);
+                g.lineTo(s.x + s.w - 5, s.h);
+                g.quadraticCurveTo(s.x + s.w / 2, s.h + 9, s.x + 5, s.h - 4);
+                g.closePath();
+                g.fill();
+            });
+
+            return makeRetroTexture(c, false);
+        }
+
+        function createCatFaceTexture(type) {
+            const c = document.createElement("canvas");
+            c.width = 128;
+            c.height = 128;
+            const g = c.getContext("2d");
+
+            if (type === "british") {
+                g.fillStyle = "#6e7682";
+                g.fillRect(0, 0, 128, 128);
+                g.fillStyle = "#8a929e";
+                g.beginPath(); g.ellipse(64, 86, 36, 22, 0, 0, Math.PI * 2); g.fill();
+            } else if (type === "charcoal") {
+                g.fillStyle = "#2d333d";
+                g.fillRect(0, 0, 128, 128);
+                g.strokeStyle = "#181c22";
+                g.lineWidth = 4;
+                for (let x = 34; x <= 94; x += 15) {
+                    g.beginPath(); g.moveTo(x, 12); g.lineTo(x + (64 - x) * 0.15, 42); g.stroke();
+                }
+                g.fillStyle = "#525b69";
+                g.beginPath(); g.ellipse(64, 88, 28, 18, 0, 0, Math.PI * 2); g.fill();
+            } else {
+                // Sarman (beyaz ağız/burun şeritli)
+                g.fillStyle = "#c86f2d";
+                g.fillRect(0, 0, 128, 128);
+                g.fillStyle = "#f4f1ec";
+                g.beginPath();
+                g.moveTo(64, 48);
+                g.lineTo(96, 128);
+                g.lineTo(32, 128);
+                g.closePath();
+                g.fill();
+                g.fillRect(58, 20, 12, 36);
+            }
+
+            // Gözler
+            const eyeCol = type === "british" ? "#f59e0b" : "#a3b856";
+            [40, 88].forEach(ex => {
+                g.fillStyle = eyeCol;
+                g.beginPath(); g.ellipse(ex, 62, 13, 12, 0, 0, Math.PI * 2); g.fill();
+                g.fillStyle = "#09090b";
+                g.beginPath(); g.ellipse(ex, 62, type === "british" ? 7.5 : 5.5, 9, 0, 0, Math.PI * 2); g.fill();
+                g.fillStyle = "#ffffff";
+                g.beginPath(); g.arc(ex - 3, 58, 2.5, 0, Math.PI * 2); g.fill();
+            });
+
+            // Burun ve ağız
+            g.fillStyle = type === "ginger" ? "#ec9ba5" : "#443638";
+            g.beginPath();
+            g.moveTo(57, 80); g.lineTo(71, 80); g.lineTo(64, 88); g.closePath();
+            g.fill();
+
+            g.strokeStyle = "#1f1c1a";
+            g.lineWidth = 2.5;
+            g.beginPath();
+            g.moveTo(64, 88); g.quadraticCurveTo(56, 97, 48, 92);
+            g.moveTo(64, 88); g.quadraticCurveTo(72, 97, 80, 92);
+            g.stroke();
+
+            return makeRetroTexture(c, false);
+        }
+
+        function createWarningSignTexture() {
+            const c = document.createElement("canvas");
+            c.width = 256;
+            c.height = 340;
+            const g = c.getContext("2d");
+
+            g.fillStyle = "#ffffff";
+            g.fillRect(0, 0, 256, 340);
+
+            // Üst sarı şerit
+            g.fillStyle = "#facc15";
+            g.fillRect(10, 10, 236, 54);
+            g.fillStyle = "#111827";
+            g.font = "900 34px Inter, sans-serif";
+            g.textAlign = "center";
+            g.fillText("UYARI !", 128, 49);
+
+            // Üçgen ünlem ikonu
+            g.strokeStyle = "#111827";
+            g.lineWidth = 8;
+            g.lineJoin = "round";
+            g.beginPath();
+            g.moveTo(128, 82);
+            g.lineTo(186, 174);
+            g.lineTo(70, 174);
+            g.closePath();
+            g.stroke();
+
+            g.fillStyle = "#111827";
+            g.fillRect(123, 108, 10, 38);
+            g.beginPath(); g.arc(128, 160, 6, 0, Math.PI * 2); g.fill();
+
+            // Alt sarı metin kutusu
+            g.fillStyle = "#facc15";
+            g.fillRect(10, 192, 236, 138);
+
+            g.fillStyle = "#111827";
+            g.font = "800 18px Inter, sans-serif";
+            const lines = [
+                "TUVALET KAĞIDI.",
+                "PED, PAMUK",
+                "GİBİ MADDELERİ",
+                "ÇÖP KUTUSUNA",
+                "ATIMIZ"
+            ];
+            lines.forEach((line, i) => {
+                g.fillText(line, 128, 222 + i * 24);
+            });
+
+            g.strokeStyle = "#94a3b8";
+            g.lineWidth = 3;
+            g.strokeRect(2, 2, 252, 336);
+
+            // Gece ortamına yedirilsin diye hafif sıcak eskitme filtresi
+            g.fillStyle = "rgba(24, 28, 40, 0.14)";
+            g.fillRect(0, 0, 256, 340);
+
+            return makeRetroTexture(c, false);
+        }
+
+        /**
+         * =========================================================================
+         * 4. THREE.JS SAHNESİ, AĞAÇ, DEFNE, 3 KEDİ VE PARKUR
+         * =========================================================================
+         */
+        let scene, camera, renderer, viewport;
+        let playerGroup, playerShadow, playerParts = {};
+        let platforms = [];
+        let memoryObjects = [];
+        let catObjects = [];
+        let treePhotoGroup = null;
+        let starGroup = null;
+        let snowPoints = null;
+        let lightInstMesh = null;
+        let haloInstMesh = null;
+        let lightData = [];
+        let fireworks = [];
+        let clock = new THREE.Clock();
+
+        const tmpPos = new THREE.Vector3();
+        const tmpScale = new THREE.Vector3(1, 1, 1);
+        const tmpQuat = new THREE.Quaternion();
+        const tmpMat = new THREE.Matrix4();
+        const tmpColor = new THREE.Color();
+
+        const TREE_TOP_Y = 30.8;
+        const GRAVITY = -30.5;
+        const JUMP_VEL = 13.8;
+        const BOUNCE_VEL = 20.6;
+        const MOVE_SPEED = 7.4;
+
+        const state = {
+            started: false,
+            won: false,
+            touchVisible: ("ontouchstart" in window) || (navigator.maxTouchPoints > 0),
+            camAngle: 0,
+            collectedCount: 0,
+            lastHeightPct: -1,
+            stepTimer: 0,
+            player: {
+                pos: new THREE.Vector3(0, 0, 9.2),
+                vel: new THREE.Vector3(0, 0, 0),
+                grounded: true,
+                facing: Math.PI,
+                walkPhase: 0,
+                coyoteTime: 0,
+                jumpBuffer: 0,
+                onPlatform: null
+            },
+            input: {
+                keys: {},
+                joyX: 0,
+                joyY: 0
+            }
+        };
+
+        function getTreeRadiusAtY(y) {
+            const t = Math.max(0, Math.min(1, (y - 2.0) / 27.5));
+            return 5.45 * (1 - t * 0.86) + 0.45;
+        }
+
+        function initThree() {
+            viewport = document.getElementById("gameViewport");
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x070e1f);
+            scene.fog = new THREE.FogExp2(0x070e1f, 0.017);
+
+            camera = new THREE.PerspectiveCamera(56, viewport.clientWidth / Math.max(1, viewport.clientHeight), 0.1, 140);
+            camera.position.set(0, 6.5, 19.5);
+
+            // Net ama düşük poligonlu retro 3D estetiği
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+            renderer.shadowMap.enabled = false;
+            viewport.insertBefore(renderer.domElement, viewport.firstChild);
+
+            // Sıcak & nostaljik yılbaşı gece aydınlatması
+            const hemi = new THREE.HemisphereLight(0xa8c5f0, 0x1b2436, 0.88);
+            scene.add(hemi);
+
+            const moonLight = new THREE.DirectionalLight(0xffe8c2, 0.88);
+            moonLight.position.set(16, 36, 18);
+            scene.add(moonLight);
+
+            // Ağaç boyunca sıcak ışık kaynakları
+            [4, 11, 18, 25, 30].forEach((ly, idx) => {
+                const warmLight = new THREE.PointLight(idx % 2 === 0 ? 0xffc966 : 0xffe099, 1.55, 24);
+                warmLight.position.set(Math.cos(idx * 1.65) * 4.2, ly, Math.sin(idx * 1.65) * 4.2);
+                scene.add(warmLight);
+            });
+
+            buildEnvironment();
+            buildChristmasTree();
+            buildThreeCats();
+            buildParkourAndMemories();
+            buildTreePosters();
+            buildDefneCharacter();
+            buildSnowfall();
+            updateRendererSize();
+        }
+
+        function updateRendererSize() {
+            if (!renderer || !camera || !viewport) return;
+            const w = viewport.clientWidth || window.innerWidth;
+            const h = viewport.clientHeight || window.innerHeight;
+            const isPortrait = h > w;
+            camera.aspect = w / Math.max(1, h);
+            camera.fov = isPortrait ? 65 : 52;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+            renderer.setSize(w, h, false);
+        }
+
+        function buildEnvironment() {
+            // Karlı zemin
+            const ground = new THREE.Mesh(
+                new THREE.CircleGeometry(46, 32),
+                new THREE.MeshLambertMaterial({ color: 0xcbd8eb })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            scene.add(ground);
+
+            // Uzak gece çam silüetleri
+            const bgTreeMat = new THREE.MeshLambertMaterial({ color: 0x0d1c2e });
+            const bgConeGeo = new THREE.ConeGeometry(2.8, 9.5, 7);
+            for (let i = 0; i < 18; i++) {
+                const ang = (i / 18) * Math.PI * 2;
+                const dist = 24 + (i % 3) * 4.5;
+                const m = new THREE.Mesh(bgConeGeo, bgTreeMat);
+                m.position.set(Math.cos(ang) * dist, 4.5, Math.sin(ang) * dist);
+                scene.add(m);
+            }
+
+            // Ağacın dibinde rengarenk hediye paketleri (kedilerin alanını boş bırakır)
+            const giftColors = [0xdc2626, 0x2563eb, 0x16a34a, 0xd97706, 0x9333ea, 0xe11d48];
+            const ribbonMat = new THREE.MeshLambertMaterial({ color: 0xfde047 });
+            for (let i = 0; i < 12; i++) {
+                const ang = (i / 12) * Math.PI * 2 + 0.35;
+                if (ang > 0.05 && ang < 1.55) continue;
+                const dist = 5.6 + (i % 2) * 1.1;
+                const size = 0.8 + (i % 3) * 0.25;
+                const gift = new THREE.Group();
+                const box = new THREE.Mesh(
+                    new THREE.BoxGeometry(size, size * 0.85, size),
+                    new THREE.MeshLambertMaterial({ color: giftColors[i % giftColors.length] })
+                );
+                const r1 = new THREE.Mesh(new THREE.BoxGeometry(size + 0.04, size * 0.88, 0.14), ribbonMat);
+                const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, size * 0.88, size + 0.04), ribbonMat);
+                gift.add(box, r1, r2);
+                gift.position.set(Math.cos(ang) * dist, size * 0.42, Math.sin(ang) * dist);
+                gift.rotation.y = ang * 1.3;
+                scene.add(gift);
+            }
+        }
+
+        function buildFivePointedStar() {
+            starGroup = new THREE.Group();
+            const shape = new THREE.Shape();
+            const outerR = 1.25;
+            const innerR = 0.52;
+            for (let i = 0; i < 10; i++) {
+                const r = i % 2 === 0 ? outerR : innerR;
+                const a = (i * Math.PI) / 5 + Math.PI / 2;
+                const x = Math.cos(a) * r;
+                const y = Math.sin(a) * r;
+                if (i === 0) shape.moveTo(x, y);
+                else shape.lineTo(x, y);
+            }
+            shape.closePath();
+
+            const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+                depth: 0.28,
+                bevelEnabled: true,
+                bevelThickness: 0.08,
+                bevelSize: 0.06,
+                bevelSegments: 2
+            });
+            extrudeGeo.center();
+
+            const starMat = new THREE.MeshPhongMaterial({
+                color: 0xfde047,
+                emissive: 0xf59e0b,
+                emissiveIntensity: 0.75,
+                shininess: 120
+            });
+            const starMesh = new THREE.Mesh(extrudeGeo, starMat);
+
+            const glowMat = new THREE.MeshBasicMaterial({
+                color: 0xfef08a,
+                transparent: true,
+                opacity: 0.28,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const glowSphere = new THREE.Mesh(new THREE.SphereGeometry(1.75, 14, 14), glowMat);
+
+            const topLight = new THREE.PointLight(0xffe066, 2.2, 22);
+            starGroup.add(starMesh, glowSphere, topLight);
+            starGroup.position.set(0, TREE_TOP_Y, 0);
+            scene.add(starGroup);
+        }
+
+        function buildChristmasTree() {
+            // Gövde
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.85, 1.45, 5.5, 10),
+                new THREE.MeshLambertMaterial({ color: 0x3f2616 })
+            );
+            trunk.position.y = 2.5;
+            scene.add(trunk);
+
+            // 12 katmanlı, pikselli çam dokulu ve gece ışığına yedirilmiş yumuşak yılbaşı ağacı
+            const tiers = 12;
+            const pineTex = createPineTexture();
+            const snowRimMat = new THREE.MeshLambertMaterial({ color: 0xcbd9eb });
+            const tierTints = [0xdbe8df, 0xf0f7f2, 0xcfdcd3, 0xe4efe8];
+            for (let i = 0; i < tiers; i++) {
+                const t = i / (tiers - 1);
+                const y = 3.1 + t * 25.4;
+                const r = 5.85 * (1 - t * 0.85) + 0.45;
+                const h = 4.5 * (1 - t * 0.45) + 1.25;
+
+                const foliageMat = new THREE.MeshLambertMaterial({
+                    map: pineTex,
+                    color: tierTints[i % tierTints.length]
+                });
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 11), foliageMat);
+                cone.position.y = y;
+                cone.rotation.y = i * 0.42;
+                scene.add(cone);
+
+                // Yumuşak karlı dal kenarı
+                const snowRing = new THREE.Mesh(new THREE.TorusGeometry(r * 0.89, 0.14, 5, 11), snowRimMat);
+                snowRing.rotation.x = Math.PI / 2;
+                snowRing.position.y = y - h * 0.46;
+                snowRing.rotation.z = i * 0.42;
+                scene.add(snowRing);
+            }
+
+            // 120 sıcak nostaljik yılbaşı topu + altın askı kapakları
+            const ornamentCount = 120;
+            const ornGeo = new THREE.SphereGeometry(0.29, 8, 8);
+            const ornMat = new THREE.MeshPhongMaterial({ shininess: 48, specular: 0xffe8c2 });
+            const ornMesh = new THREE.InstancedMesh(ornGeo, ornMat, ornamentCount);
+
+            const capGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.1, 6);
+            const capMat = new THREE.MeshLambertMaterial({ color: 0xdca825 });
+            const capMesh = new THREE.InstancedMesh(capGeo, capMat, ornamentCount);
+
+            const ornPalette = [0xd93848, 0xe8b931, 0x3b82c4, 0xd96b9a, 0x9b5de5, 0x38b6cc, 0xe07a38, 0x3ea87b];
+            for (let i = 0; i < ornamentCount; i++) {
+                const y = 3.1 + (i / ornamentCount) * 25.0;
+                const ang = i * 2.39996;
+                const rad = getTreeRadiusAtY(y) + 0.48;
+                const s = 0.78 + (i % 4) * 0.16;
+                tmpPos.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+                tmpScale.set(s, s, s);
+                tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+                ornMesh.setMatrixAt(i, tmpMat);
+                ornMesh.setColorAt(i, tmpColor.setHex(ornPalette[i % ornPalette.length]));
+
+                tmpPos.y += 0.28 * s;
+                tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+                capMesh.setMatrixAt(i, tmpMat);
+            }
+            ornMesh.instanceMatrix.needsUpdate = true;
+            capMesh.instanceMatrix.needsUpdate = true;
+            if (ornMesh.instanceColor) ornMesh.instanceColor.needsUpdate = true;
+            scene.add(ornMesh, capMesh);
+
+            // 240 sarkık altın & kırmızı simli çelenk taşı
+            const garlandCount = 240;
+            const garGeo = new THREE.OctahedronGeometry(0.18, 0);
+            const garMat = new THREE.MeshPhongMaterial({ shininess: 95, emissive: 0x5c2d08, emissiveIntensity: 0.35 });
+            const garMesh = new THREE.InstancedMesh(garGeo, garMat, garlandCount);
+            for (let i = 0; i < garlandCount; i++) {
+                const u = i / garlandCount;
+                const swag = Math.sin(u * Math.PI * 52) * 0.32;
+                const y = 2.8 + u * 25.6 + swag;
+                const ang = u * Math.PI * 18;
+                const rad = getTreeRadiusAtY(y) + 0.56;
+                tmpPos.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+                tmpScale.set(1, 1, 1);
+                tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+                garMesh.setMatrixAt(i, tmpMat);
+                garMesh.setColorAt(i, tmpColor.setHex(i % 4 === 0 ? 0xff3b5c : 0xffe047));
+            }
+            garMesh.instanceMatrix.needsUpdate = true;
+            if (garMesh.instanceColor) garMesh.instanceColor.needsUpdate = true;
+            scene.add(garMesh);
+
+            // 20 adet 3D kırmızı-beyaz şeker baston ve mini altın yıldız süsü
+            const redMat = new THREE.MeshPhongMaterial({ color: 0xe11d48, shininess: 70 });
+            const whiteMat = new THREE.MeshPhongMaterial({ color: 0xf8fafc, shininess: 70 });
+            const miniStarMat = new THREE.MeshPhongMaterial({ color: 0xfde047, emissive: 0xb45309, emissiveIntensity: 0.55, shininess: 100 });
+            for (let i = 0; i < 20; i++) {
+                const u = (i + 0.5) / 20;
+                const y = 3.6 + u * 23.5;
+                const ang = i * 1.95 + 0.7;
+                const rad = getTreeRadiusAtY(y) + 0.62;
+
+                if (i % 2 === 0) {
+                    const cane = new THREE.Group();
+                    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.55, 6), whiteMat);
+                    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.18, 6), redMat);
+                    stripe.position.y = 0.05;
+                    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.06, 6, 10, Math.PI), redMat);
+                    hook.position.set(0.14, 0.27, 0);
+                    cane.add(stem, stripe, hook);
+                    cane.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+                    cane.rotation.set(0, Math.atan2(Math.cos(ang), Math.sin(ang)), i % 4 === 0 ? 0.22 : -0.22, "YXZ");
+                    scene.add(cane);
+                } else {
+                    const miniStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), miniStarMat);
+                    miniStar.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+                    scene.add(miniStar);
+                }
+            }
+
+            // 180 adet sıcak parıltılı yanıp sönen yılbaşı ışığı
+            const lightCount = 180;
+            const bulbGeo = new THREE.SphereGeometry(0.15, 6, 6);
+            const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            lightInstMesh = new THREE.InstancedMesh(bulbGeo, bulbMat, lightCount);
+
+            const haloGeo = new THREE.SphereGeometry(0.42, 6, 6);
+            const haloMat = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.42,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            haloInstMesh = new THREE.InstancedMesh(haloGeo, haloMat, lightCount);
+
+            const lightColors = [0xfff066, 0xff4d6d, 0x38d9ff, 0x69f0ae, 0xff85c0, 0xffb74d];
+            lightData = [];
+            for (let i = 0; i < lightCount; i++) {
+                const u = i / lightCount;
+                const y = 2.5 + u * 26.5;
+                const ang = u * Math.PI * 28 + (i % 2) * 0.45;
+                const rad = getTreeRadiusAtY(y) + 0.62;
+                const pos = new THREE.Vector3(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+                const hex = lightColors[i % lightColors.length];
+                lightData.push({
+                    pos,
+                    phase: i * 0.48,
+                    speed: 2.3 + (i % 4) * 0.85,
+                    baseColor: new THREE.Color(hex)
+                });
+                tmpMat.compose(pos, tmpQuat, tmpScale.set(1, 1, 1));
+                lightInstMesh.setMatrixAt(i, tmpMat);
+                haloInstMesh.setMatrixAt(i, tmpMat);
+                lightInstMesh.setColorAt(i, tmpColor.setHex(hex));
+                haloInstMesh.setColorAt(i, tmpColor.setHex(hex));
+            }
+            lightInstMesh.instanceMatrix.needsUpdate = true;
+            haloInstMesh.instanceMatrix.needsUpdate = true;
+            scene.add(lightInstMesh, haloInstMesh);
+
+            buildFivePointedStar();
+        }
+
+        function buildTreePosters() {
+            // Sarı-siyah UYARI levhası (sarmal parkur hizasında, kameraya dönük ve ağaca uyumlu)
+            const warnGroup = new THREE.Group();
+            const warnBoard = new THREE.Mesh(
+                new THREE.BoxGeometry(1.42, 1.88, 0.07),
+                [
+                    new THREE.MeshLambertMaterial({ color: 0xb8a992 }),
+                    new THREE.MeshLambertMaterial({ color: 0xb8a992 }),
+                    new THREE.MeshLambertMaterial({ color: 0xb8a992 }),
+                    new THREE.MeshLambertMaterial({ color: 0xb8a992 }),
+                    new THREE.MeshLambertMaterial({
+                        map: createWarningSignTexture(),
+                        emissive: 0x262115,
+                        emissiveIntensity: 0.42
+                    }),
+                    new THREE.MeshLambertMaterial({ color: 0x1e293b })
+                ]
+            );
+            const warnRibbon = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.022, 0.022, 0.62, 6),
+                new THREE.MeshLambertMaterial({ color: 0xc99a2e })
+            );
+            warnRibbon.position.y = 1.22;
+            warnGroup.add(warnBoard, warnRibbon);
+
+            const warnPlat = platforms[3] || { y: 5.5, baseAng: 3.1 };
+            const warnY = warnPlat.y + 1.55;
+            const warnAng = warnPlat.baseAng;
+            const warnRad = getTreeRadiusAtY(warnY) + 0.88;
+            warnGroup.position.set(Math.cos(warnAng) * warnRad, warnY, Math.sin(warnAng) * warnRad);
+            warnGroup.rotation.set(0, Math.atan2(Math.cos(warnAng), Math.sin(warnAng)), -0.04, "YXZ");
+            scene.add(warnGroup);
+
+            // Kullanıcının eklediği gerçek fotoğraflar için dinamik grup
+            treePhotoGroup = new THREE.Group();
+            scene.add(treePhotoGroup);
+            rebuildTreePhotoFrames();
+        }
+
+        function rebuildTreePhotoFrames() {
+            if (!treePhotoGroup || !platforms.length) return;
+            while (treePhotoGroup.children.length > 0) {
+                const child = treePhotoGroup.children.pop();
+                child.traverse(obj => {
+                    if (obj.geometry) obj.geometry.dispose();
+                    if (obj.material) {
+                        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                        mats.forEach(m => {
+                            if (m.map) m.map.dispose();
+                            m.dispose();
+                        });
+                    }
+                });
+            }
+
+            if (!activePhotos.tree.length) return;
+
+            const loader = new THREE.TextureLoader();
+            const count = activePhotos.tree.length;
+            const startIdx = 5;
+            const endIdx = Math.max(startIdx, platforms.length - 2);
+
+            activePhotos.tree.forEach((dataUrl, idx) => {
+                // Her fotoğrafı sarmal parkur basamaklarının tam hizasına yerleştir
+                const ratio = count === 1 ? 0.45 : idx / (count - 1);
+                const pIdx = Math.round(startIdx + ratio * (endIdx - startIdx));
+                const plat = platforms[Math.min(platforms.length - 1, pIdx)];
+                const y = plat.y + 1.65;
+                const ang = plat.baseAng;
+                const rad = getTreeRadiusAtY(y) + 0.88;
+
+                const img = new Image();
+                img.onload = () => {
+                    const aspect = img.width / Math.max(1, img.height);
+                    const maxSide = 1.95;
+                    const w = aspect >= 1 ? maxSide : maxSide * aspect;
+                    const h = aspect >= 1 ? maxSide / aspect : maxSide;
+
+                    const tex = loader.load(dataUrl);
+                    tex.magFilter = THREE.LinearFilter;
+                    tex.minFilter = THREE.LinearFilter;
+
+                    const frameGroup = new THREE.Group();
+                    // Ağacın gece ışığına uyumlu sıcak krem-ahşap Polaroid çerçeve + mandal + mini ışık
+                    const border = new THREE.Mesh(
+                        new THREE.BoxGeometry(w + 0.18, h + 0.28, 0.06),
+                        new THREE.MeshLambertMaterial({ color: 0xd8ccb8 })
+                    );
+                    const photoPlane = new THREE.Mesh(
+                        new THREE.PlaneGeometry(w, h),
+                        new THREE.MeshLambertMaterial({
+                            map: tex,
+                            color: 0xe6dfd3,
+                            emissive: 0x261f16,
+                            emissiveIntensity: 0.48
+                        })
+                    );
+                    photoPlane.position.set(0, 0.04, 0.036);
+
+                    const clip = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.14, 0.22, 0.10),
+                        new THREE.MeshLambertMaterial({ color: 0x7c4d28 })
+                    );
+                    clip.position.set(0, h / 2 + 0.12, 0.01);
+
+                    const pinLight = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.065, 6, 6),
+                        new THREE.MeshBasicMaterial({ color: 0xffe484 })
+                    );
+                    pinLight.position.set(0, h / 2 + 0.24, 0.05);
+
+                    const wire = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.016, 0.016, 0.52, 6),
+                        new THREE.MeshLambertMaterial({ color: 0xc99a2e })
+                    );
+                    wire.position.y = h / 2 + 0.44;
+
+                    frameGroup.add(border, photoPlane, clip, pinLight, wire);
+                    frameGroup.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+                    frameGroup.rotation.set(0, Math.atan2(Math.cos(ang), Math.sin(ang)), idx % 2 === 0 ? 0.045 : -0.045, "YXZ");
+                    treePhotoGroup.add(frameGroup);
+                };
+                img.src = dataUrl;
+            });
+        }
+
+        /**
+         * Ağacın dibinde rahat aralıklarla yan yana oturan 3 kedi
+         */
+        function buildThreeCats() {
+            catObjects = [];
+            const catSpecs = [
+                { type: "british", bodyCol: 0x666e7a, chestCol: 0x7e8794, x: 2.35, z: 7.65, rotY: -0.25, scale: 1.02 },
+                { type: "charcoal", bodyCol: 0x2a2f38, chestCol: 0x424a57, x: 4.15, z: 7.05, rotY: -0.52, scale: 1.06 },
+                { type: "ginger", bodyCol: 0xc46c2b, chestCol: 0xf4f1ec, x: 5.80, z: 5.95, rotY: -0.82, scale: 1.04 }
+            ];
+
+            catSpecs.forEach((spec, idx) => {
+                const cat = new THREE.Group();
+                const bodyMat = new THREE.MeshLambertMaterial({ color: spec.bodyCol });
+                const chestMat = new THREE.MeshLambertMaterial({ color: spec.chestCol });
+                const faceTex = createCatFaceTexture(spec.type);
+
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.64), bodyMat);
+                body.position.set(0, 0.34, 0);
+
+                const chest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.08), chestMat);
+                chest.position.set(0, 0.34, 0.31);
+
+                const headMats = [
+                    bodyMat, bodyMat, bodyMat, bodyMat,
+                    new THREE.MeshLambertMaterial({ map: faceTex }),
+                    bodyMat
+                ];
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.44, 0.44), headMats);
+                head.position.set(0, 0.80, 0.14);
+
+                const earGeo = new THREE.ConeGeometry(0.11, 0.22, 4);
+                const leftEar = new THREE.Mesh(earGeo, bodyMat);
+                leftEar.position.set(-0.16, 1.08, 0.14);
+                const rightEar = new THREE.Mesh(earGeo, bodyMat);
+                rightEar.position.set(0.16, 1.08, 0.14);
+
+                const pawGeo = new THREE.BoxGeometry(0.14, 0.14, 0.24);
+                const pawMat = spec.type === "ginger" ? chestMat : bodyMat;
+                const leftPaw = new THREE.Mesh(pawGeo, pawMat);
+                leftPaw.position.set(-0.15, 0.08, 0.34);
+                const rightPaw = new THREE.Mesh(pawGeo, pawMat);
+                rightPaw.position.set(0.15, 0.08, 0.34);
+
+                const tailPivot = new THREE.Group();
+                tailPivot.position.set(0, 0.18, -0.32);
+                const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.62, 6), bodyMat);
+                tail.rotation.x = -0.85;
+                tail.position.set(0, 0.22, -0.22);
+                tailPivot.add(tail);
+
+                cat.add(body, chest, head, leftEar, rightEar, leftPaw, rightPaw, tailPivot);
+                cat.position.set(spec.x, 0, spec.z);
+                cat.rotation.y = spec.rotY;
+                cat.scale.setScalar(spec.scale);
+                scene.add(cat);
+
+                catObjects.push({ group: cat, tailPivot, head, phase: idx * 1.9 });
+            });
+        }
+
+        /**
+         * 5 Özel 3D Anı Objesi
+         */
+        function createMemoryMesh(id) {
+            const g = new THREE.Group();
+            const glowRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.62, 0.04, 6, 18),
+                new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.65 })
+            );
+            glowRing.rotation.x = Math.PI / 2;
+            glowRing.position.y = -0.38;
+            g.add(glowRing);
+
+            if (id === "coffee") {
+                const cup = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.26, 0.19, 0.64, 10),
+                    new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+                );
+                const sleeve = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.245, 0.22, 0.24, 10),
+                    new THREE.MeshLambertMaterial({ color: 0x92400e })
+                );
+                const lid = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.28, 0.28, 0.08, 10),
+                    new THREE.MeshLambertMaterial({ color: 0x1e293b })
+                );
+                lid.position.y = 0.34;
+                const straw = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.025, 0.025, 0.26, 6),
+                    new THREE.MeshLambertMaterial({ color: 0x10b981 })
+                );
+                straw.position.set(0.07, 0.48, 0);
+                straw.rotation.z = -0.2;
+                g.add(cup, sleeve, lid, straw);
+            } else if (id === "beer") {
+                // Köpüklü, kulplu 3D bira bardağı
+                const glassMat = new THREE.MeshPhongMaterial({ color: 0xf59e0b, shininess: 95 });
+                const baseMat = new THREE.MeshPhongMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.72, shininess: 110 });
+                const foamMat = new THREE.MeshLambertMaterial({ color: 0xfefce8 });
+
+                const mugBase = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.24, 0.09, 10), baseMat);
+                mugBase.position.y = -0.27;
+
+                const beerBody = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.21, 0.48, 10), glassMat);
+                beerBody.position.y = 0.0;
+
+                const foamTop = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.235, 0.14, 10), foamMat);
+                foamTop.position.y = 0.29;
+
+                const puff1 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 7), foamMat);
+                puff1.position.set(-0.09, 0.35, 0.05);
+                const puff2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 7, 7), foamMat);
+                puff2.position.set(0.08, 0.36, -0.04);
+                const puff3 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 7, 7), foamMat);
+                puff3.position.set(0.0, 0.37, 0.10);
+
+                const handle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.038, 6, 12, Math.PI), baseMat);
+                handle.rotation.z = -Math.PI / 2;
+                handle.position.set(0.23, 0.02, 0);
+
+                g.add(mugBase, beerBody, foamTop, puff1, puff2, puff3, handle);
+            } else if (id === "pickle") {
+                const jar = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.26, 0.26, 0.58, 10),
+                    new THREE.MeshPhongMaterial({ color: 0x86efac, transparent: true, opacity: 0.58, shininess: 100 })
+                );
+                const pMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
+                [-0.08, 0.08].forEach((px, i) => {
+                    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 7), pMat);
+                    p.position.set(px, -0.02, i === 0 ? 0.04 : -0.04);
+                    p.rotation.z = i === 0 ? 0.15 : -0.15;
+                    g.add(p);
+                });
+                const lid = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.24, 0.24, 0.10, 10),
+                    new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+                );
+                lid.position.y = 0.34;
+                g.add(jar, lid);
+            } else if (id === "scarf") {
+                // Siyah örgü atkı
+                const scarfMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+                const stripeMat = new THREE.MeshLambertMaterial({ color: 0x374151 });
+                const loop = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.11, 8, 14), scarfMat);
+                loop.rotation.x = Math.PI / 2;
+                loop.position.y = 0.14;
+                const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.52, 0.08), scarfMat);
+                tail1.position.set(-0.14, -0.14, 0.24);
+                tail1.rotation.z = 0.12;
+                const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.44, 0.08), stripeMat);
+                tail2.position.set(0.14, -0.10, 0.24);
+                tail2.rotation.z = -0.12;
+                g.add(loop, tail1, tail2);
+            } else {
+                // Gri / gümüş maskeli kolye
+                const silverMat = new THREE.MeshPhongMaterial({ color: 0xcbd5e1, shininess: 120, specular: 0xffffff });
+                const darkSilver = new THREE.MeshPhongMaterial({ color: 0x64748b, shininess: 90 });
+                const chain = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 18), silverMat);
+                chain.position.y = 0.12;
+                const pendant = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.30, 0.07), silverMat);
+                pendant.position.y = -0.24;
+                const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.08), darkSilver);
+                eyeL.position.set(-0.055, -0.21, 0.01);
+                const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.08), darkSilver);
+                eyeR.position.set(0.055, -0.21, 0.01);
+                g.add(chain, pendant, eyeL, eyeR);
+            }
+            return g;
+        }
+
+        function buildParkourAndMemories() {
+            platforms = [];
+            memoryObjects = [];
+
+            // Ferah aralıklı, kesintisiz sarmal akışlı, zıplatan kutulu ve hareketli basamaklı parkur
+            const stepSpecs = [
+                { dy: 1.48, dAng: 0.54, radOff: 2.0, r: 1.38 },
+                { dy: 1.24, dAng: 0.60, radOff: 2.6, r: 1.28 },
+                { dy: 1.24, dAng: 0.58, radOff: 1.8, r: 1.24 },
+                { dy: 1.26, dAng: 0.60, radOff: 2.5, r: 1.34, mem: 0 },
+                { dy: 1.24, dAng: 0.62, radOff: 2.9, r: 1.22 },
+                { dy: 1.24, dAng: 0.60, radOff: 2.1, r: 1.14, bounce: true },
+                { dy: 2.80, dAng: 0.66, radOff: 1.9, r: 1.34 },
+                { dy: 1.24, dAng: 0.64, radOff: 2.7, r: 1.30, mem: 1 },
+                { dy: 1.24, dAng: 0.66, radOff: 2.0, r: 1.24, moving: true },
+                { dy: 1.24, dAng: 0.66, radOff: 2.6, r: 1.20 },
+                { dy: 1.24, dAng: 0.68, radOff: 1.8, r: 1.32, mem: 2 },
+                { dy: 1.22, dAng: 0.66, radOff: 2.4, r: 1.14, bounce: true },
+                { dy: 2.80, dAng: 0.72, radOff: 2.1, r: 1.32 },
+                { dy: 1.22, dAng: 0.72, radOff: 2.8, r: 1.24, moving: true },
+                { dy: 1.24, dAng: 0.74, radOff: 1.9, r: 1.30, mem: 3 },
+                { dy: 1.24, dAng: 0.74, radOff: 2.5, r: 1.22 },
+                { dy: 1.20, dAng: 0.72, radOff: 2.0, r: 1.14, bounce: true },
+                { dy: 2.78, dAng: 0.78, radOff: 2.3, r: 1.24, moving: true },
+                { dy: 1.22, dAng: 0.78, radOff: 1.9, r: 1.32, mem: 4 },
+                { dy: 1.20, dAng: 0.70, radOff: 1.6, r: 1.58 }
+            ];
+
+            const branchMat = new THREE.MeshLambertMaterial({ color: 0x166534 });
+            const snowTopMat = new THREE.MeshLambertMaterial({ color: 0xeef5ff });
+            const bounceBoxMat = new THREE.MeshPhongMaterial({ color: 0xdc2626, shininess: 85 });
+            const bounceRibbonMat = new THREE.MeshPhongMaterial({ color: 0xfde047, shininess: 100 });
+            const movingRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 });
+
+            let curY = 0;
+            let curAng = Math.PI / 2 - 0.08;
+
+            stepSpecs.forEach((spec, idx) => {
+                // Zirveye tam hizalanması için zıplatan basamak yüksekliğini dengeler
+                const stepDy = spec.dy > 2.5 ? 2.45 : spec.dy;
+                curY += stepDy;
+                curAng += spec.dAng;
+
+                const rad = getTreeRadiusAtY(curY) + spec.radOff;
+                const x = Math.cos(curAng) * rad;
+                const z = Math.sin(curAng) * rad;
+
+                const platGroup = new THREE.Group();
+                if (spec.bounce) {
+                    const boxSize = spec.r * 1.45;
+                    const giftBox = new THREE.Mesh(new THREE.BoxGeometry(boxSize, 0.56, boxSize), bounceBoxMat);
+                    const rib1 = new THREE.Mesh(new THREE.BoxGeometry(boxSize + 0.05, 0.60, 0.22), bounceRibbonMat);
+                    const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.60, boxSize + 0.05), bounceRibbonMat);
+                    platGroup.add(giftBox, rib1, rib2);
+                } else {
+                    const base = new THREE.Mesh(
+                        new THREE.CylinderGeometry(spec.r, spec.r * 0.85, 0.44, 10),
+                        branchMat
+                    );
+                    const snowTop = new THREE.Mesh(
+                        new THREE.CylinderGeometry(spec.r * 0.96, spec.r * 0.96, 0.10, 10),
+                        snowTopMat
+                    );
+                    snowTop.position.y = 0.21;
+                    platGroup.add(base, snowTop);
+                }
+
+                if (spec.moving) {
+                    const ring = new THREE.Mesh(new THREE.TorusGeometry(spec.r * 0.86, 0.05, 6, 16), movingRingMat);
+                    ring.rotation.x = Math.PI / 2;
+                    ring.position.y = -0.22;
+                    platGroup.add(ring);
+                }
+
+                platGroup.position.set(x, curY, z);
+                scene.add(platGroup);
+
+                const platData = {
+                    mesh: platGroup,
+                    x,
+                    y: curY,
+                    z,
+                    r: spec.r,
+                    h: spec.bounce ? 0.56 : 0.44,
+                    bounce: !!spec.bounce,
+                    moving: !!spec.moving,
+                    baseAng: curAng,
+                    rad,
+                    moveAmp: 0.22,
+                    moveSpeed: 1.25,
+                    phase: idx * 1.1,
+                    prevX: x,
+                    prevZ: z
+                };
+                platforms.push(platData);
+
+                if (spec.mem !== undefined && GAME_DATA.memories[spec.mem]) {
+                    const memInfo = GAME_DATA.memories[spec.mem];
+                    const memMesh = createMemoryMesh(memInfo.id);
+                    memMesh.position.set(x, curY + 1.15, z);
+                    scene.add(memMesh);
+                    memoryObjects.push({
+                        mesh: memMesh,
+                        info: memInfo,
+                        baseY: curY + 1.15,
+                        collected: false,
+                        phase: spec.mem * 1.3
+                    });
+                }
+            });
+        }
+
+        function buildDefneCharacter() {
+            playerGroup = new THREE.Group();
+            const bodyPivot = new THREE.Group();
+            playerGroup.add(bodyPivot);
+
+            const skinMat = new THREE.MeshLambertMaterial({ color: 0xe8c4a6 });
+            const hairMat = new THREE.MeshLambertMaterial({ color: 0x26150e });
+            const hairWaveMat = new THREE.MeshLambertMaterial({ color: 0x351e15 });
+            const shirtMat = new THREE.MeshLambertMaterial({ color: 0x111318 });
+            const jeansMat = new THREE.MeshLambertMaterial({ color: 0x2b303a });
+            const beltMat = new THREE.MeshLambertMaterial({ color: 0x6b3a1e });
+            const buckleMat = new THREE.MeshLambertMaterial({ color: 0x4e2812 });
+            const stitchMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+            const shoeCanvasMat = new THREE.MeshLambertMaterial({ color: 0x141519 });
+            const shoeWhiteMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+            const shoeStripeMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+            const goldMat = new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 90 });
+            const silverMat = new THREE.MeshPhongMaterial({ color: 0xe2e8f0, shininess: 95 });
+
+            // Kafa (Puppet Combo low-poly formu + yanları ve üstü saçla bütünleşik)
+            const faceTex = createDefneFaceTexture();
+            const headMats = [
+                hairMat, hairMat, hairMat, skinMat,
+                new THREE.MeshLambertMaterial({ map: faceTex }),
+                hairMat
+            ];
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.44), headMats);
+            head.position.set(0, 1.92, 0);
+            bodyPivot.add(head);
+
+            // Dolgun, kel görünmeyen çok katmanlı dalgalı koyu kahverengi saç + 3D perçem
+            const hairCrown = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.16, 0.52), hairMat);
+            hairCrown.position.set(0, 2.16, -0.02);
+
+            const hairBangsL = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, 0.08), hairMat);
+            hairBangsL.position.set(-0.14, 2.09, 0.23);
+            hairBangsL.rotation.z = 0.08;
+            const hairBangsR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, 0.08), hairMat);
+            hairBangsR.position.set(0.14, 2.09, 0.23);
+            hairBangsR.rotation.z = -0.08;
+
+            const hairBackUpper = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.62, 0.24), hairMat);
+            hairBackUpper.position.set(0, 1.82, -0.22);
+            const hairBackMid = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.20), hairWaveMat);
+            hairBackMid.position.set(0, 1.44, -0.24);
+            const hairBackLower = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 0.16), hairMat);
+            hairBackLower.position.set(0, 1.12, -0.23);
+
+            // Şakakları ve kulak arkalarını tam kapatan yan saç blokları
+            const hairSideL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.88, 0.36), hairWaveMat);
+            hairSideL.position.set(-0.27, 1.72, -0.05);
+            const hairSideR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.88, 0.36), hairWaveMat);
+            hairSideR.position.set(0.27, 1.72, -0.05);
+
+            // Omuz önüne dökülen dalgalı tutamlar
+            const hairStrandL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.54, 0.12), hairMat);
+            hairStrandL.position.set(-0.23, 1.50, 0.14);
+            hairStrandL.rotation.z = 0.06;
+            const hairStrandR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.54, 0.12), hairMat);
+            hairStrandR.position.set(0.23, 1.50, 0.14);
+            hairStrandR.rotation.z = -0.06;
+
+            bodyPivot.add(
+                hairCrown, hairBangsL, hairBangsR,
+                hairBackUpper, hairBackMid, hairBackLower,
+                hairSideL, hairSideR, hairStrandL, hairStrandR
+            );
+
+            // Küçük altın halka küpeler
+            const earGeo = new THREE.TorusGeometry(0.032, 0.01, 6, 8);
+            const earL = new THREE.Mesh(earGeo, goldMat);
+            earL.position.set(-0.24, 1.80, 0.06);
+            earL.rotation.y = Math.PI / 2;
+            const earR = new THREE.Mesh(earGeo, goldMat);
+            earR.position.set(0.24, 1.80, 0.06);
+            earR.rotation.y = Math.PI / 2;
+            bodyPivot.add(earL, earR);
+
+            // Boyun ve yuvarlak yaka 3/4 kollu siyah bluz
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.16, 8), skinMat);
+            neck.position.set(0, 1.65, 0);
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.25), shirtMat);
+            torso.position.set(0, 1.32, 0);
+            const neckline = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.04), skinMat);
+            neckline.position.set(0, 1.56, 0.118);
+            bodyPivot.add(neck, torso, neckline);
+
+            // Kahverengi beyaz dikişli kemer + toka
+            const belt = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.095, 0.28), beltMat);
+            belt.position.set(0, 0.99, 0);
+            const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.115, 0.045), buckleMat);
+            buckle.position.set(0, 0.99, 0.14);
+            const bucklePin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.055, 0.05), stitchMat);
+            bucklePin.position.set(0, 0.99, 0.145);
+            bodyPivot.add(belt, buckle, bucklePin);
+
+            for (let i = -2; i <= 2; i++) {
+                if (i === 0) continue;
+                const stitchFront = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.02), stitchMat);
+                stitchFront.position.set(i * 0.095, 0.99, 0.142);
+                const stitchBack = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.02), stitchMat);
+                stitchBack.position.set(i * 0.095, 0.99, -0.142);
+                bodyPivot.add(stitchFront, stitchBack);
+            }
+
+            // 3/4 Kollu Siyah Bluz + Sadece Tek Bilekte İnce Kahverengi Zımbalı Bileklik
+            function makeArm(side) {
+                const armPivot = new THREE.Group();
+                armPivot.position.set(side * 0.31, 1.54, 0);
+                const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.42, 0.15), shirtMat);
+                sleeve.position.set(0, -0.19, 0);
+                const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.24, 0.115), skinMat);
+                forearm.position.set(0, -0.49, 0);
+                armPivot.add(sleeve, forearm);
+
+                // Sadece tek elde (sağ bilekte) zarif oturan kahverengi deri bileklik
+                if (side === 1) {
+                    const bracelet = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.034, 0.128), beltMat);
+                    bracelet.position.set(0, -0.54, 0);
+                    const studFront = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.134), silverMat);
+                    studFront.position.set(0, -0.54, 0);
+                    const studSide = new THREE.Mesh(new THREE.BoxGeometry(0.134, 0.018, 0.022), silverMat);
+                    studSide.position.set(0, -0.54, 0);
+                    armPivot.add(bracelet, studFront, studSide);
+                }
+                return armPivot;
+            }
+            const leftArm = makeArm(-1);
+            const rightArm = makeArm(1);
+            bodyPivot.add(leftArm, rightArm);
+
+            // Geniş paça koyu antrasit kot pantolon + Klasik Siyah-Beyaz Converse Ayakkabılar
+            function makeLeg(side) {
+                const legPivot = new THREE.Group();
+                legPivot.position.set(side * 0.13, 0.95, 0);
+                const pant = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.77, 0.25), jeansMat);
+                pant.position.set(0, -0.385, 0);
+
+                // Converse kanvas üst gövde
+                const upper = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.13, 0.26), shoeCanvasMat);
+                upper.position.set(0, -0.825, 0.02);
+
+                // Beyaz kauçuk burun ucu (Converse toe cap)
+                const toeCap = new THREE.Mesh(new THREE.BoxGeometry(0.186, 0.085, 0.09), shoeWhiteMat);
+                toeCap.position.set(0, -0.85, 0.16);
+
+                // Üstte beyaz bağcık şeritleri
+                const lace1 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.018, 0.025), shoeWhiteMat);
+                lace1.position.set(0, -0.758, 0.09);
+                const lace2 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.018, 0.025), shoeWhiteMat);
+                lace2.position.set(0, -0.758, 0.04);
+
+                // Kalın beyaz Converse taban + ince siyah şerit
+                const sole = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.06, 0.34), shoeWhiteMat);
+                sole.position.set(0, -0.92, 0.04);
+                const foxing = new THREE.Mesh(new THREE.BoxGeometry(0.204, 0.014, 0.344), shoeStripeMat);
+                foxing.position.set(0, -0.905, 0.04);
+
+                legPivot.add(pant, upper, toeCap, lace1, lace2, sole, foxing);
+                return legPivot;
+            }
+            const leftLeg = makeLeg(-1);
+            const rightLeg = makeLeg(1);
+            bodyPivot.add(leftLeg, rightLeg);
+
+            playerGroup.position.copy(state.player.pos);
+            playerGroup.rotation.y = state.player.facing;
+            scene.add(playerGroup);
+
+            // Zemin gölgesi
+            playerShadow = new THREE.Mesh(
+                new THREE.CircleGeometry(0.52, 14),
+                new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.42, depthWrite: false })
+            );
+            playerShadow.rotation.x = -Math.PI / 2;
+            playerShadow.position.set(state.player.pos.x, 0.03, state.player.pos.z);
+            scene.add(playerShadow);
+
+            playerParts = { bodyPivot, head, leftArm, rightArm, leftLeg, rightLeg };
+        }
+
+        function buildSnowfall() {
+            const count = 420;
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                const r = 2 + Math.random() * 24;
+                const a = Math.random() * Math.PI * 2;
+                positions[i * 3] = Math.cos(a) * r;
+                positions[i * 3 + 1] = Math.random() * 38;
+                positions[i * 3 + 2] = Math.sin(a) * r;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: 0xe2f1ff,
+                size: 0.16,
+                transparent: true,
+                opacity: 0.82
+            });
+            snowPoints = new THREE.Points(geo, mat);
+            scene.add(snowPoints);
+        }
+
+        function spawnFireworkBurst(origin) {
+            const count = 34;
+            const positions = new Float32Array(count * 3);
+            const velocities = [];
+            for (let i = 0; i < count; i++) {
+                positions[i * 3] = origin.x;
+                positions[i * 3 + 1] = origin.y;
+                positions[i * 3 + 2] = origin.z;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                const spd = 3.5 + Math.random() * 5.0;
+                velocities.push(new THREE.Vector3(
+                    Math.sin(phi) * Math.cos(theta) * spd,
+                    Math.cos(phi) * spd + 1.5,
+                    Math.sin(phi) * Math.sin(theta) * spd
+                ));
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+            const palette = [0xfde047, 0xf43f5e, 0x38bdf8, 0x34d399, 0xc084fc];
+            const mat = new THREE.PointsMaterial({
+                color: palette[Math.floor(Math.random() * palette.length)],
+                size: 0.34,
+                transparent: true,
+                opacity: 1
+            });
+            const points = new THREE.Points(geo, mat);
+            scene.add(points);
+            fireworks.push({ points, geo, mat, velocities, life: 1.5 });
+        }
+
+        /**
+         * =========================================================================
+         * 5. ARAYÜZ, FOTOĞRAF GÖMME VE DEFNE İÇİN İNDİRME
+         * =========================================================================
+         */
+        function showMemoryToast(mem) {
+            const container = document.getElementById("subtitleContainer");
+            if (!container) return;
+            const toast = document.createElement("div");
+            toast.className = "memory-toast ps1-panel rounded-xl px-4 py-2.5 text-center border border-amber-300/55 shadow-xl mb-2";
+            toast.innerHTML = `<span class="text-lg mr-2">${mem.icon}</span><span class="text-sm sm:text-base font-semibold text-amber-100">${mem.text}</span>`;
+            container.innerHTML = "";
+            container.appendChild(toast);
+            setTimeout(() => {
+                if (toast.parentNode) toast.parentNode.removeChild(toast);
+            }, 3450);
+        }
+
+        function updateHUD(force = false) {
+            const pct = Math.max(0, Math.min(100, Math.round((state.player.pos.y / (TREE_TOP_Y - 1.2)) * 100)));
+            if (force || pct !== state.lastHeightPct) {
+                state.lastHeightPct = pct;
+                const hEl = document.getElementById("hudHeight");
+                const pBar = document.getElementById("progressBar");
+                if (hEl) hEl.textContent = pct + "%";
+                if (pBar) pBar.style.height = pct + "%";
+            }
+            if (force) {
+                const mEl = document.getElementById("hudMemories");
+                if (mEl) mEl.textContent = `${state.collectedCount} / ${GAME_DATA.memories.length}`;
+            }
+        }
+
+        function updateTouchVisibility() {
+            const touchLayer = document.getElementById("touchControlsLayer");
+            const desktopHint = document.getElementById("desktopHint");
+            if (!touchLayer || !desktopHint) return;
+            if (!state.started || state.won) {
+                touchLayer.classList.add("hidden");
+                touchLayer.classList.remove("flex");
+                desktopHint.classList.add("hidden");
+                desktopHint.classList.remove("flex");
+                return;
+            }
+            if (state.touchVisible) {
+                touchLayer.classList.remove("hidden");
+                touchLayer.classList.add("flex");
+                desktopHint.classList.add("hidden");
+                desktopHint.classList.remove("flex");
+            } else {
+                touchLayer.classList.add("hidden");
+                touchLayer.classList.remove("flex");
+                desktopHint.classList.remove("hidden");
+                desktopHint.classList.add("flex");
+            }
+        }
+
+        function renderWinCollage() {
+            const grid = document.getElementById("winCollageGrid");
+            if (!grid) return;
+            grid.innerHTML = "";
+
+            if (!activePhotos.collage.length) {
+                return;
+            }
+
+            const wrapper = document.createElement("div");
+            wrapper.className = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4 w-full";
+            const angles = [-3, 2, -2, 3, -1.5, 2.5, -2.5, 1.5, -2, 2.5];
+
+            activePhotos.collage.forEach((src, idx) => {
+                const card = document.createElement("div");
+                card.className = "polaroid-card";
+                card.style.transform = `rotate(${angles[idx % angles.length]}deg)`;
+                const img = document.createElement("img");
+                img.src = src;
+                img.alt = "Anı " + (idx + 1);
+                card.appendChild(img);
+                card.addEventListener("click", () => {
+                    const lb = document.getElementById("photoLightbox");
+                    const lbImg = document.getElementById("lightboxImg");
+                    if (lb && lbImg) {
+                        lbImg.src = src;
+                        lb.classList.remove("hidden");
+                    }
+                });
+                wrapper.appendChild(card);
+            });
+            grid.appendChild(wrapper);
+        }
+
+        function readAndCompressImage(file, maxDim = 960, quality = 0.84) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            const ratio = Math.min(maxDim / w, maxDim / h);
+                            w = Math.round(w * ratio);
+                            h = Math.round(h * ratio);
+                        }
+                        const canvas = document.createElement("canvas");
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext("2d");
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL("image/jpeg", quality));
+                    };
+                    img.onerror = () => resolve(null);
+                    img.src = ev.target.result;
+                };
+                reader.onerror = () => resolve(null);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function refreshPhotoSetupPreviews() {
+            const tCount = document.getElementById("treePhotoCount");
+            const cCount = document.getElementById("collagePhotoCount");
+            const tPrev = document.getElementById("treePhotoPreview");
+            const cPrev = document.getElementById("collagePhotoPreview");
+
+            if (tCount) tCount.textContent = `${activePhotos.tree.length} fotoğraf`;
+            if (cCount) cCount.textContent = `${activePhotos.collage.length} fotoğraf`;
+
+            if (tPrev) {
+                tPrev.innerHTML = "";
+                activePhotos.tree.forEach(src => {
+                    const img = document.createElement("img");
+                    img.src = src;
+                    img.className = "w-12 h-12 object-cover rounded border border-white/25";
+                    tPrev.appendChild(img);
+                });
+            }
+
+            if (cPrev) {
+                cPrev.innerHTML = "";
+                activePhotos.collage.forEach(src => {
+                    const img = document.createElement("img");
+                    img.src = src;
+                    img.className = "w-12 h-12 object-cover rounded border border-white/25";
+                    cPrev.appendChild(img);
+                });
+            }
+        }
+
+        function exportDefneHtml() {
+            const status = document.getElementById("setupStatusMsg");
+            try {
+                const payload = JSON.stringify({
+                    locked: true,
+                    tree: activePhotos.tree,
+                    collage: activePhotos.collage
+                });
+
+                const docClone = document.documentElement.cloneNode(true);
+                const canvasEl = docClone.querySelector("#gameViewport canvas");
+                if (canvasEl) canvasEl.remove();
+
+                let html = "<!DOCTYPE html>\n" + docClone.outerHTML;
+                const markerRegex = /\/\*__EMBED_START__\*\/[\s\S]*?\/\*__EMBED_END__\*\//;
+                html = html.replace(
+                    markerRegex,
+                    `/*__EMBED_START__*/\n        const EMBEDDED_PHOTOS = ${payload};\n        /*__EMBED_END__*/`
+                );
+
+                const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "Yildiza_Tirmanis_Defne.html";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+                if (status) status.textContent = "Hazır! Yildiza_Tirmanis_Defne.html indirildi — doğrudan Defne'ye gönderebilirsin.";
+            } catch (err) {
+                if (status) status.textContent = "İndirme sırasında bir sorun oluştu, lütfen tekrar dene.";
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 6. OYUN AKIŞI, KONTROLLER VE FİZİK DÖNGÜSÜ
+         * =========================================================================
+         */
+        function resetGame() {
+            state.won = false;
+            state.collectedCount = 0;
+            state.lastHeightPct = -1;
+            state.camAngle = 0;
+            state.player.pos.set(0, 0, 9.2);
+            state.player.vel.set(0, 0, 0);
+            state.player.grounded = true;
+            state.player.facing = Math.PI;
+            state.player.coyoteTime = 0;
+            state.player.jumpBuffer = 0;
+            state.player.onPlatform = null;
+
+            memoryObjects.forEach(m => {
+                m.collected = false;
+                m.mesh.visible = true;
+            });
+
+            const winOverlay = document.getElementById("winOverlay");
+            if (winOverlay) winOverlay.classList.add("hidden");
+            const sub = document.getElementById("subtitleContainer");
+            if (sub) sub.innerHTML = "";
+
+            updateHUD(true);
+            updateTouchVisibility();
+        }
+
+        function startGame() {
+            sound.ensureContext();
+            state.started = true;
+            const startOverlay = document.getElementById("startOverlay");
+            if (startOverlay) startOverlay.classList.add("hidden");
+            updateHUD(true);
+            updateTouchVisibility();
+        }
+
+        function triggerWin() {
+            if (state.won) return;
+            state.won = true;
+            sound.playWin();
+            updateTouchVisibility();
+            renderWinCollage();
+
+            for (let i = 0; i < 6; i++) {
+                setTimeout(() => {
+                    spawnFireworkBurst(new THREE.Vector3(
+                        (Math.random() - 0.5) * 8,
+                        TREE_TOP_Y + 1 + Math.random() * 4,
+                        (Math.random() - 0.5) * 8
+                    ));
+                }, i * 260);
+            }
+
+            setTimeout(() => {
+                const winOverlay = document.getElementById("winOverlay");
+                if (winOverlay) winOverlay.classList.remove("hidden");
+            }, 650);
+        }
+
+        function setupControls() {
+            // Defne için kilitli indirilen dosyada fotoğraf yükleme butonunu tamamen gizle
+            const btnPhotoSetup = document.getElementById("btnPhotoSetup");
+            const photoModal = document.getElementById("photoSetupModal");
+            if (EMBEDDED_PHOTOS.locked && btnPhotoSetup) {
+                btnPhotoSetup.classList.add("hidden");
+            }
+
+            const btnStart = document.getElementById("btnStartGame");
+            if (btnStart) btnStart.addEventListener("click", startGame);
+
+            const btnRestart = document.getElementById("btnRestart");
+            if (btnRestart) btnRestart.addEventListener("click", () => {
+                if (!state.started) startGame();
+                resetGame();
+            });
+
+            const btnPlayAgain = document.getElementById("btnPlayAgain");
+            if (btnPlayAgain) btnPlayAgain.addEventListener("click", resetGame);
+
+            const btnSound = document.getElementById("btnSound");
+            if (btnSound) {
+                btnSound.addEventListener("click", () => {
+                    sound.enabled = !sound.enabled;
+                    btnSound.textContent = sound.enabled ? "🔊" : "🔇";
+                    if (sound.enabled) sound.ensureContext();
+                });
+            }
+
+            const btnToggleTouch = document.getElementById("btnToggleTouch");
+            if (btnToggleTouch) {
+                btnToggleTouch.addEventListener("click", () => {
+                    state.touchVisible = !state.touchVisible;
+                    updateTouchVisibility();
+                });
+            }
+
+            // Fotoğraf gömme paneli
+            if (btnPhotoSetup && photoModal) {
+                btnPhotoSetup.addEventListener("click", () => {
+                    refreshPhotoSetupPreviews();
+                    photoModal.classList.remove("hidden");
+                });
+            }
+            const btnCloseSetup = document.getElementById("btnCloseSetup");
+            if (btnCloseSetup && photoModal) {
+                btnCloseSetup.addEventListener("click", () => photoModal.classList.add("hidden"));
+            }
+
+            const inputTree = document.getElementById("inputTreePhotos");
+            if (inputTree) {
+                inputTree.addEventListener("change", async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (!files.length) return;
+                    const status = document.getElementById("setupStatusMsg");
+                    if (status) status.textContent = "Ağaç fotoğrafları hazırlanıyor...";
+                    const results = [];
+                    for (const f of files) {
+                        const dataUrl = await readAndCompressImage(f, 840, 0.84);
+                        if (dataUrl) results.push(dataUrl);
+                    }
+                    activePhotos.tree = results;
+                    refreshPhotoSetupPreviews();
+                    rebuildTreePhotoFrames();
+                    if (status) status.textContent = `${results.length} fotoğraf ağaca asıldı!`;
+                });
+            }
+
+            const inputCollage = document.getElementById("inputCollagePhotos");
+            if (inputCollage) {
+                inputCollage.addEventListener("change", async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (!files.length) return;
+                    const status = document.getElementById("setupStatusMsg");
+                    if (status) status.textContent = "Kolaj fotoğrafları hazırlanıyor...";
+                    const results = [];
+                    for (const f of files) {
+                        const dataUrl = await readAndCompressImage(f, 960, 0.85);
+                        if (dataUrl) results.push(dataUrl);
+                    }
+                    activePhotos.collage = results;
+                    refreshPhotoSetupPreviews();
+                    if (status) status.textContent = `${results.length} fotoğraf final kolajına eklendi!`;
+                });
+            }
+
+            const btnExport = document.getElementById("btnExportDefne");
+            if (btnExport) btnExport.addEventListener("click", exportDefneHtml);
+
+            const lb = document.getElementById("photoLightbox");
+            if (lb) lb.addEventListener("click", () => lb.classList.add("hidden"));
+
+            // Klavye kontrolleri
+            window.addEventListener("keydown", (e) => {
+                state.input.keys[e.code] = true;
+                if (e.code === "Space") {
+                    e.preventDefault();
+                    if (!state.started) startGame();
+                    else state.player.jumpBuffer = 0.14;
+                }
+            });
+            window.addEventListener("keyup", (e) => {
+                state.input.keys[e.code] = false;
+            });
+
+            // 360° Dokunmatik Joystick (Çoklu dokunma destekli)
+            const joyBase = document.getElementById("joystickBase");
+            const joyKnob = document.getElementById("joystickKnob");
+            let joyTouchId = null;
+
+            function updateJoystick(clientX, clientY) {
+                const rect = joyBase.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const maxR = rect.width * 0.36;
+                let dx = clientX - cx;
+                let dy = clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR) {
+                    dx = (dx / dist) * maxR;
+                    dy = (dy / dist) * maxR;
+                }
+                joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+                state.input.joyX = dx / maxR;
+                state.input.joyY = -dy / maxR;
+            }
+
+            function resetJoystick() {
+                joyTouchId = null;
+                state.input.joyX = 0;
+                state.input.joyY = 0;
+                joyKnob.style.transform = "translate(-50%, -50%)";
+            }
+
+            if (joyBase && joyKnob) {
+                joyBase.addEventListener("touchstart", (e) => {
+                    e.preventDefault();
+                    const t = e.changedTouches[0];
+                    joyTouchId = t.identifier;
+                    updateJoystick(t.clientX, t.clientY);
+                }, { passive: false });
+
+                window.addEventListener("touchmove", (e) => {
+                    if (joyTouchId === null) return;
+                    for (const t of e.changedTouches) {
+                        if (t.identifier === joyTouchId) {
+                            updateJoystick(t.clientX, t.clientY);
+                            break;
+                        }
+                    }
+                }, { passive: true });
+
+                const endJoy = (e) => {
+                    if (joyTouchId === null) return;
+                    for (const t of e.changedTouches) {
+                        if (t.identifier === joyTouchId) {
+                            resetJoystick();
+                            break;
+                        }
+                    }
+                };
+                window.addEventListener("touchend", endJoy);
+                window.addEventListener("touchcancel", endJoy);
+
+                // Masaüstünde fare ile joystick testi
+                let mouseJoy = false;
+                joyBase.addEventListener("mousedown", (e) => {
+                    mouseJoy = true;
+                    updateJoystick(e.clientX, e.clientY);
+                });
+                window.addEventListener("mousemove", (e) => {
+                    if (mouseJoy) updateJoystick(e.clientX, e.clientY);
+                });
+                window.addEventListener("mouseup", () => {
+                    if (mouseJoy) {
+                        mouseJoy = false;
+                        resetJoystick();
+                    }
+                });
+            }
+
+            // Zıpla Butonu
+            const tJump = document.getElementById("tJump");
+            if (tJump) {
+                const triggerJump = (e) => {
+                    e.preventDefault();
+                    tJump.classList.add("pressed");
+                    state.player.jumpBuffer = 0.16;
+                };
+                const releaseJump = () => tJump.classList.remove("pressed");
+                tJump.addEventListener("touchstart", triggerJump, { passive: false });
+                tJump.addEventListener("touchend", releaseJump);
+                tJump.addEventListener("touchcancel", releaseJump);
+                tJump.addEventListener("mousedown", triggerJump);
+                tJump.addEventListener("mouseup", releaseJump);
+                tJump.addEventListener("mouseleave", releaseJump);
+            }
+
+            window.addEventListener("resize", updateRendererSize);
+            window.addEventListener("orientationchange", () => setTimeout(updateRendererSize, 150));
+        }
+
+        function update(dt, elapsed) {
+            // Hareketli platformları güncelle
+            for (let i = 0; i < platforms.length; i++) {
+                const p = platforms[i];
+                p.prevX = p.x;
+                p.prevZ = p.z;
+                if (p.moving) {
+                    const ang = p.baseAng + Math.sin(elapsed * p.moveSpeed + p.phase) * p.moveAmp;
+                    p.x = Math.cos(ang) * p.rad;
+                    p.z = Math.sin(ang) * p.rad;
+                    p.mesh.position.x = p.x;
+                    p.mesh.position.z = p.z;
+                }
+            }
+
+            // Ağaç ışıklarını canlı biçimde yakıp söndür
+            if (lightInstMesh && haloInstMesh) {
+                for (let i = 0; i < lightData.length; i++) {
+                    const ld = lightData[i];
+                    const pulse = 0.55 + 0.45 * Math.sin(elapsed * ld.speed + ld.phase);
+                    const s = 0.78 + pulse * 0.42;
+                    tmpMat.compose(ld.pos, tmpQuat, tmpScale.set(s, s, s));
+                    haloInstMesh.setMatrixAt(i, tmpMat);
+                    tmpColor.copy(ld.baseColor).multiplyScalar(0.55 + pulse * 0.75);
+                    lightInstMesh.setColorAt(i, tmpColor);
+                }
+                haloInstMesh.instanceMatrix.needsUpdate = true;
+                if (lightInstMesh.instanceColor) lightInstMesh.instanceColor.needsUpdate = true;
+            }
+
+            // Zirve yıldızı dönüşü
+            if (starGroup) {
+                starGroup.rotation.y = elapsed * 1.1;
+                starGroup.position.y = TREE_TOP_Y + Math.sin(elapsed * 2.2) * 0.16;
+            }
+
+            // Kedilerin kuyruk sallaması
+            for (let i = 0; i < catObjects.length; i++) {
+                const c = catObjects[i];
+                c.tailPivot.rotation.z = Math.sin(elapsed * 2.6 + c.phase) * 0.34;
+                c.head.rotation.z = Math.sin(elapsed * 1.1 + c.phase) * 0.06;
+            }
+
+            // Anı objelerinin dönmesi
+            for (let i = 0; i < memoryObjects.length; i++) {
+                const m = memoryObjects[i];
+                if (m.collected) continue;
+                m.mesh.rotation.y = elapsed * 1.6 + m.phase;
+                m.mesh.position.y = m.baseY + Math.sin(elapsed * 2.8 + m.phase) * 0.14;
+            }
+
+            // Kar yağışı
+            if (snowPoints) {
+                const posArr = snowPoints.geometry.attributes.position.array;
+                for (let i = 0; i < posArr.length; i += 3) {
+                    posArr[i + 1] -= dt * 1.85;
+                    posArr[i] += Math.sin(elapsed + i) * dt * 0.25;
+                    if (posArr[i + 1] < 0) posArr[i + 1] = 38;
+                }
+                snowPoints.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // Havai fişekler
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                const fw = fireworks[i];
+                fw.life -= dt;
+                if (fw.life <= 0) {
+                    scene.remove(fw.points);
+                    fw.geo.dispose();
+                    fw.mat.dispose();
+                    fireworks.splice(i, 1);
+                    continue;
+                }
+                const arr = fw.geo.attributes.position.array;
+                for (let j = 0; j < fw.velocities.length; j++) {
+                    fw.velocities[j].y -= 7.5 * dt;
+                    arr[j * 3] += fw.velocities[j].x * dt;
+                    arr[j * 3 + 1] += fw.velocities[j].y * dt;
+                    arr[j * 3 + 2] += fw.velocities[j].z * dt;
+                }
+                fw.geo.attributes.position.needsUpdate = true;
+                fw.mat.opacity = Math.max(0, fw.life / 1.5);
+            }
+
+            const p = state.player;
+
+            // Oyun başlamadıysa açılış kamerası yavaşça ağacın etrafında süzülsün
+            if (!state.started) {
+                const orbitAng = elapsed * 0.22;
+                camera.position.set(Math.sin(orbitAng) * 18.5, 8.8, Math.cos(orbitAng) * 18.5);
+                camera.lookAt(0, 10.5, 0);
+                return;
+            }
+
+            if (!state.won) {
+                // Hareketli platformun üstündeyse oyuncuyu da taşı
+                if (p.grounded && p.onPlatform && p.onPlatform.moving) {
+                    p.pos.x += (p.onPlatform.x - p.onPlatform.prevX);
+                    p.pos.z += (p.onPlatform.z - p.onPlatform.prevZ);
+                }
+
+                // Girdi hesapla (Klavye + Joystick)
+                let moveX = state.input.joyX;
+                let moveY = state.input.joyY;
+                if (state.input.keys["KeyA"] || state.input.keys["ArrowLeft"]) moveX -= 1;
+                if (state.input.keys["KeyD"] || state.input.keys["ArrowRight"]) moveX += 1;
+                if (state.input.keys["KeyW"] || state.input.keys["ArrowUp"]) moveY += 1;
+                if (state.input.keys["KeyS"] || state.input.keys["ArrowDown"]) moveY -= 1;
+
+                const mag = Math.hypot(moveX, moveY);
+                if (mag > 1) {
+                    moveX /= mag;
+                    moveY /= mag;
+                }
+
+                // Kameraya göre hareket vektörü
+                const fwdX = -Math.sin(state.camAngle);
+                const fwdZ = -Math.cos(state.camAngle);
+                const rightX = Math.cos(state.camAngle);
+                const rightZ = -Math.sin(state.camAngle);
+
+                const vx = (rightX * moveX + fwdX * moveY) * MOVE_SPEED;
+                const vz = (rightZ * moveX + fwdZ * moveY) * MOVE_SPEED;
+
+                p.vel.x = vx;
+                p.vel.z = vz;
+
+                if (mag > 0.12) {
+                    const targetFacing = Math.atan2(vx, vz);
+                    let diff = targetFacing - p.facing;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    p.facing += diff * Math.min(1, dt * 12);
+                    p.walkPhase += dt * (p.grounded ? 11 : 4);
+
+                    if (p.grounded) {
+                        state.stepTimer -= dt;
+                        if (state.stepTimer <= 0) {
+                            sound.playStep();
+                            state.stepTimer = 0.28;
+                        }
+                    }
+                } else {
+                    p.walkPhase = 0;
+                }
+
+                // Zıplama + Coyote Time + Jump Buffer
+                if (p.grounded) p.coyoteTime = 0.12;
+                else p.coyoteTime = Math.max(0, p.coyoteTime - dt);
+
+                if (p.jumpBuffer > 0) p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
+
+                if (p.jumpBuffer > 0 && p.coyoteTime > 0) {
+                    p.vel.y = JUMP_VEL;
+                    p.grounded = false;
+                    p.onPlatform = null;
+                    p.coyoteTime = 0;
+                    p.jumpBuffer = 0;
+                    sound.playJump(false);
+                }
+
+                // Yerçekimi ve konum güncelleme
+                const prevY = p.pos.y;
+                p.vel.y += GRAVITY * dt;
+                p.pos.x += p.vel.x * dt;
+                p.pos.y += p.vel.y * dt;
+                p.pos.z += p.vel.z * dt;
+
+                // Zemin çarpışması
+                p.grounded = false;
+                p.onPlatform = null;
+                let shadowY = 0.03;
+
+                if (p.pos.y <= 0) {
+                    p.pos.y = 0;
+                    p.vel.y = 0;
+                    p.grounded = true;
+                }
+
+                // Katı platform çarpışmaları (üstten iniş + yan/alt itme)
+                const playerRad = 0.36;
+                const playerHeight = 2.05;
+                for (let i = 0; i < platforms.length; i++) {
+                    const pl = platforms[i];
+                    const dx = p.pos.x - pl.x;
+                    const dz = p.pos.z - pl.z;
+                    const distXZ = Math.hypot(dx, dz);
+                    const topY = pl.y + pl.h * 0.5;
+                    const botY = pl.y - pl.h * 0.5;
+
+                    if (distXZ < pl.r + 0.25 && p.pos.y >= topY - 0.1 && topY > shadowY) {
+                        shadowY = topY + 0.03;
+                    }
+
+                    // Üstten iniş
+                    if (distXZ <= pl.r + 0.28 && p.vel.y <= 0 && prevY >= topY - 0.32 && p.pos.y <= topY + 0.08) {
+                        p.pos.y = topY;
+                        if (pl.bounce) {
+                            p.vel.y = BOUNCE_VEL;
+                            p.grounded = false;
+                            sound.playJump(true);
+                        } else {
+                            p.vel.y = 0;
+                            p.grounded = true;
+                            p.onPlatform = pl;
+                        }
+                        continue;
+                    }
+
+                    // Alttan kafa çarpma
+                    if (distXZ < pl.r + 0.15 && p.vel.y > 0 && prevY + playerHeight <= botY + 0.25 && p.pos.y + playerHeight >= botY) {
+                        p.pos.y = botY - playerHeight;
+                        p.vel.y = -1.5;
+                        continue;
+                    }
+
+                    // Yandan içinden geçmeyi engelle
+                    if (p.pos.y < topY - 0.18 && p.pos.y + playerHeight > botY + 0.12 && distXZ < pl.r + playerRad) {
+                        const pushDist = pl.r + playerRad;
+                        const nx = distXZ > 0.001 ? dx / distXZ : 1;
+                        const nz = distXZ > 0.001 ? dz / distXZ : 0;
+                        p.pos.x = pl.x + nx * pushDist;
+                        p.pos.z = pl.z + nz * pushDist;
+                    }
+                }
+
+                // Ağacın gövde/dallarının içine girmeyi engelle
+                const distFromCenter = Math.hypot(p.pos.x, p.pos.z);
+                const minTreeRad = p.pos.y < TREE_TOP_Y - 2.6 ? getTreeRadiusAtY(p.pos.y + 0.8) + 0.42 : 0.0;
+                if (distFromCenter < minTreeRad && distFromCenter > 0.001) {
+                    p.pos.x = (p.pos.x / distFromCenter) * minTreeRad;
+                    p.pos.z = (p.pos.z / distFromCenter) * minTreeRad;
+                }
+                if (distFromCenter > 22) {
+                    p.pos.x = (p.pos.x / distFromCenter) * 22;
+                    p.pos.z = (p.pos.z / distFromCenter) * 22;
+                }
+
+                // Anı toplama
+                for (let i = 0; i < memoryObjects.length; i++) {
+                    const m = memoryObjects[i];
+                    if (m.collected) continue;
+                    const d = p.pos.distanceTo(m.mesh.position);
+                    if (d < 1.55) {
+                        m.collected = true;
+                        m.mesh.visible = false;
+                        state.collectedCount++;
+                        sound.playCollect();
+                        showMemoryToast(m.info);
+                        updateHUD(true);
+                    }
+                }
+
+                // Yıldıza ulaşma kontrolü
+                if (starGroup && p.pos.distanceTo(starGroup.position) < 2.55) {
+                    triggerWin();
+                }
+
+                // Karakter animasyonu
+                playerGroup.position.copy(p.pos);
+                playerGroup.rotation.y = p.facing;
+                if (playerShadow) {
+                    playerShadow.position.set(p.pos.x, shadowY, p.pos.z);
+                }
+
+                const swing = p.grounded ? Math.sin(p.walkPhase) * 0.58 : 0.35;
+                if (playerParts.leftLeg) {
+                    playerParts.leftLeg.rotation.x = swing;
+                    playerParts.rightLeg.rotation.x = -swing;
+                    playerParts.leftArm.rotation.x = -swing * 0.75;
+                    playerParts.rightArm.rotation.x = swing * 0.75;
+                }
+
+                updateHUD(false);
+            }
+
+            // Otomatik sarmal takip kamerası (Defne'nin arkasından yumuşakça kayar)
+            const playerAng = Math.atan2(p.pos.x, p.pos.z);
+            let angDiff = playerAng - state.camAngle;
+            while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+            while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+            state.camAngle += angDiff * Math.min(1, dt * 4.2);
+
+            const isPortrait = window.innerHeight > window.innerWidth;
+            const camBack = isPortrait ? 9.8 : 8.2;
+            const camHeight = isPortrait ? 4.4 : 3.6;
+            const playerRadFromTree = Math.hypot(p.pos.x, p.pos.z);
+            const desiredCamDist = playerRadFromTree + camBack;
+
+            const targetCamX = Math.sin(state.camAngle) * desiredCamDist;
+            const targetCamZ = Math.cos(state.camAngle) * desiredCamDist;
+            const targetCamY = p.pos.y + camHeight;
+
+            camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 6.5);
+            camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 6.5);
+            camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 6.5);
+
+            camera.lookAt(p.pos.x * 0.48, p.pos.y + 1.65, p.pos.z * 0.48);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, clock.getDelta());
+            const elapsed = clock.elapsedTime;
+            update(dt, elapsed);
+            renderer.render(scene, camera);
+        }
+
+        function bootGame() {
+            try {
+                initThree();
+                setupControls();
+                updateHUD(true);
+                animate();
+            } catch (err) {
+                console.error("Oyun başlatma hatası:", err);
+            }
+        }
+
+        if (document.readyState === "loading") {
+            window.addEventListener("DOMContentLoaded", bootGame);
+        } else {
+            bootGame();
+        }
+    </script>
+</body>
+</html>
